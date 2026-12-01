@@ -1,14 +1,18 @@
-const { createHash } = require('crypto');
+const { createHash, randomUUID } = require('crypto');
 const fs = require('fs/promises');
 const path = require('path');
 const PDFDocument = require('pdfkit');
-const { Alumno, Instructor, Pago, DriveConnection, DriveResource } = require('../models');
+const { Op } = require('sequelize');
+const { sequelize, Alumno, Instructor, Pago, DriveConnection, DriveDestination, DriveResource, DriveStudentStorage } = require('../models');
 const { getConfig, decrypt, tokenRequest, driveClient, folderMime } = require('./googleDriveClient');
 
 const storage = path.resolve(__dirname, '../../escuela_de_conductores/participantes');
 const urlPrefix = '/escuela_de_conductores/participantes/';
 const folderKey = (id) => 'alumno:' + id;
 const folderUrl = (id) => id ? 'https://drive.google.com/drive/folders/' + encodeURIComponent(id) : null;
+const driveFileId = (reference) => /^drive:([A-Za-z0-9_-]{1,120})$/.exec(reference)?.[1];
+const fileReference = (id) => 'drive:' + id;
+const studentFolderName = (alumno) => alumno.nombre.trim().toLocaleUpperCase('es-CL');
 const queue = new Map();
 let tail = Promise.resolve();
 
@@ -26,10 +30,12 @@ const mimeTypes = {
 
 const statusError = (message, httpStatus) => Object.assign(new Error(message), { httpStatus });
 
-async function driveForSchool() {
+const currentDestination = (transaction) => DriveDestination.findOne({ order: [['id', 'DESC']], transaction });
+
+async function driveForSchool(connection) {
   const config = getConfig();
   if (!config) return null;
-  const connection = await DriveConnection.findByPk(1);
+  connection = connection || await DriveConnection.findByPk(1);
   if (!connection?.refresh_token) return null;
   let token;
   try {
@@ -40,7 +46,7 @@ async function driveForSchool() {
   try {
     const { access_token: accessToken } = await tokenRequest(config, { grant_type: 'refresh_token', refresh_token: token });
     if (!accessToken) throw new Error('Respuesta de OAuth incompleta.');
-    return { drive: driveClient(accessToken), rootId: connection.root_id };
+    return { drive: driveClient(accessToken), accessToken, legacyRootId: connection.root_id };
   } catch (error) {
     if (error.googleReason === 'invalid_grant' || error.googleReason === 'invalid_client') {
       throw statusError('El administrador debe volver a autorizar Google Drive.', 409);
@@ -57,18 +63,26 @@ async function getResource(drive, key) {
   return resource;
 }
 
-async function ensureFolder(drive, resource, parent, name) {
+async function ensureFolder(drive, resource, parent, name, legacyRootId, transaction) {
   const id = resource.drive_id;
   const existing = await drive.get(id);
   if (existing) {
-    if (existing.mimeType !== folderMime || !existing.parents?.includes(parent) || existing.trashed) {
+    if (existing.mimeType !== folderMime || existing.trashed) {
       throw statusError('La carpeta del alumno fue movida o enviada a la papelera de Drive.', 409);
     }
-    if (existing.name !== name) await drive.update(id, { name });
+    const previous = existing.parents?.[0];
+    if (!existing.parents?.includes(parent)) {
+      const managed = previous && (previous === legacyRootId ||
+        await DriveDestination.findOne({ where: { folder_id: previous }, attributes: ['id'], transaction }));
+      if (!managed) throw statusError('La carpeta del alumno está fuera de las ubicaciones gestionadas por el sistema.', 409);
+      await drive.update(id, { name }, { addParents: parent, removeParents: previous });
+    } else if (existing.name !== name) {
+      await drive.update(id, { name });
+    }
   } else {
     await drive.createFolder({ id, name, parents: [parent] });
   }
-  await resource.update({ folder_ready: true });
+  if (!resource.folder_ready) await resource.update({ folder_ready: true });
   return id;
 }
 
@@ -80,11 +94,18 @@ async function putFile(drive, key, folder, name, content) {
     if (existing.trashed || !existing.parents?.includes(folder)) {
       throw statusError('Un documento fue movido o enviado a la papelera de Drive.', 409);
     }
-    if (existing.md5Checksum === hash && existing.name === name) return;
+    if (existing.md5Checksum === hash && existing.name === name) return id;
   }
   const metadata = existing ? { name } : { id, name, parents: [folder] };
   const mimeType = mimeTypes[path.extname(name).toLowerCase()] || 'application/octet-stream';
-  await drive.upload(id, Boolean(existing), metadata, mimeType, content);
+  await verifiedUpload(drive, id, Boolean(existing), metadata, mimeType, content, hash);
+  return id;
+}
+
+async function verifiedUpload(drive, id, exists, metadata, mimeType, content, hash = createHash('md5').update(content).digest('hex')) {
+  const uploaded = await drive.upload(id, exists, metadata, mimeType, content);
+  const checksum = uploaded.md5Checksum || (await drive.get(id))?.md5Checksum;
+  if (checksum !== hash) throw new Error('Drive no confirmó la integridad del archivo.');
 }
 
 function isInside(root, target) {
@@ -92,7 +113,7 @@ function isInside(root, target) {
   return Boolean(relative) && !path.isAbsolute(relative) && relative !== '..' && !relative.startsWith('..' + path.sep);
 }
 
-async function storedFile(url) {
+async function storedPath(url) {
   if (typeof url !== 'string' || !url.startsWith(urlPrefix)) throw new Error('Ruta de documento inválida.');
   const segments = url.slice(urlPrefix.length).split('/').map(decodeURIComponent);
   if (segments.length !== 2 || segments.some((part) => !part || part === '.' || part === '..' || /[\\/:\x00]/.test(part))) {
@@ -102,7 +123,73 @@ async function storedFile(url) {
   if (!isInside(root, location)) throw new Error('Ruta de documento inválida.');
   const stat = await fs.stat(location);
   if (!stat.isFile() || stat.size > 50 * 1024 * 1024) throw new Error('Documento inválido.');
-  return { extension: path.extname(segments[1]), content: await fs.readFile(location) };
+  return location;
+}
+
+async function storedFile(url) {
+  const location = await storedPath(url);
+  return { extension: path.extname(location), content: await fs.readFile(location) };
+}
+
+async function discardStudentFile(reference) {
+  if (!reference) return;
+  try {
+    if (await isStudentFileLinked(reference)) return;
+    const id = driveFileId(reference);
+    if (id) {
+      const session = await driveForSchool();
+      if (session) await session.drive.update(id, { trashed: true });
+    } else {
+      await fs.unlink(await storedPath(reference));
+    }
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.warn('No se pudo retirar un adjunto de alumno:', error.googleStatus || error.code || error.name);
+  }
+}
+
+async function isStudentFileLinked(reference) {
+  const [alumnos, pagos] = await Promise.all([
+    Alumno.findAll({ where: { [Op.or]: [{ cedula_url: reference }, { contrato_url: reference }] },
+      attributes: ['cedula_url', 'contrato_url'] }),
+    Pago.findAll({ where: { comprobante_url: reference }, attributes: ['comprobante_url'] }),
+  ]);
+  return alumnos.some(({ cedula_url, contrato_url }) => cedula_url === reference || contrato_url === reference) ||
+    pagos.some(({ comprobante_url }) => comprobante_url === reference);
+}
+
+async function saveStudentFile(alumno, file, label, transaction) {
+  const extension = /^\.[a-z0-9]{1,12}$/i.exec(path.extname(file.originalname))?.[0].toLowerCase() || '';
+  const direct = await DriveStudentStorage.findByPk(alumno.id, { transaction });
+  if (!direct) {
+    const folder = (alumno.nombre + ' - ' + alumno.rut).replace(/[\\/:*?"<>|]/g, '');
+    const directory = path.join(storage, folder);
+    const filename = 'archivo-' + randomUUID() + extension;
+    await fs.mkdir(directory, { recursive: true });
+    await fs.writeFile(path.join(directory, filename), file.buffer, { flag: 'wx' });
+    return urlPrefix + encodeURIComponent(folder) + '/' + encodeURIComponent(filename);
+  }
+
+  const [destination, resource, connection] = await Promise.all([
+    currentDestination(transaction), DriveResource.findByPk(folderKey(alumno.id), { transaction }),
+    DriveConnection.findByPk(1, { transaction }),
+  ]);
+  let session;
+  let id;
+  try {
+    session = connection && await driveForSchool(connection);
+    if (!destination || !resource?.folder_ready || !session) {
+      throw statusError('El almacenamiento en Google Drive no está disponible. Revisa la conexión y vuelve a intentar.', 409);
+    }
+    const { drive, legacyRootId } = session;
+    const folder = await ensureFolder(drive, resource, destination.folder_id, studentFolderName(alumno), legacyRootId, transaction);
+    id = await drive.newId();
+    await verifiedUpload(drive, id, false, { id, name: label + extension, parents: [folder] },
+      mimeTypes[extension] || file.mimetype, file.buffer);
+    return fileReference(id);
+  } catch (error) {
+    if (id) await session.drive.update(id, { trashed: true }).catch(() => {});
+    throw statusError(syncMessage(error), error.httpStatus || 502);
+  }
 }
 
 function studentSheet(alumno) {
@@ -146,43 +233,52 @@ async function syncStudent(id, generatedContract, manual) {
   let resource;
   try {
     resource = await DriveResource.findByPk(folderKey(id));
-    if (!manual && !resource?.folder_ready) return null;
+    if (!manual && !await DriveStudentStorage.findByPk(id)) return null;
+    const destination = await currentDestination();
+    if (!destination) {
+      if (!manual) return null;
+      throw statusError('Selecciona la carpeta 0. ALUMNOS en Administración → Google Drive.', 409);
+    }
     const session = await driveForSchool();
     if (!session) return null;
-    const { drive, rootId } = session;
-    const alumno = await Alumno.findByPk(id, {
-      include: [{ model: Instructor, as: 'instructor', attributes: ['nombre'] },
-        { model: Pago, as: 'pagos', attributes: ['id', 'fecha', 'comprobante_url'] }],
-    });
-    if (!alumno) throw statusError('Alumno no encontrado.', 404);
+    const { drive, legacyRootId } = session;
+    return await sequelize.transaction(async (transaction) => {
+      const alumno = await Alumno.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!alumno) throw statusError('Alumno no encontrado.', 404);
+      const [instructor, pagos] = await Promise.all([
+        alumno.instructor_id && Instructor.findByPk(alumno.instructor_id, { attributes: ['nombre'], transaction }),
+        Pago.findAll({ where: { alumno_id: id }, attributes: ['id', 'fecha', 'comprobante_url'], transaction }),
+      ]);
 
-    resource = resource || await getResource(drive, folderKey(id));
-    const folder = await ensureFolder(drive, resource, rootId, alumno.nombre.trim() + ' (#' + id + ')');
-    const put = (slot, name, content) => putFile(drive, folderKey(id) + ':' + slot, folder, name, content);
-    if (generatedContract) await put('generado', 'Contrato generado.docx', generatedContract);
-    await put('ficha', 'Ficha del alumno.pdf', await studentSheet(alumno));
-
-    const files = [
-      ['cedula', 'Cédula', alumno.cedula_url],
-      ['contrato', 'Contrato adjunto', alumno.contrato_url],
-      ...alumno.pagos.map((pago) => ['pago:' + pago.id, 'Comprobante ' + pago.fecha + ' (#' + pago.id + ')', pago.comprobante_url]),
-    ];
-    const missing = [];
-    for (const [slot, name, url] of files) {
-      if (!url) continue;
-      const file = await storedFile(url).catch(() => null);
-      if (!file) {
-        missing.push(name);
-        continue;
+      resource = resource || await getResource(drive, folderKey(id));
+      const folder = await ensureFolder(drive, resource, destination.folder_id, studentFolderName(alumno), legacyRootId, transaction);
+      const put = (slot, name, content) => putFile(drive, folderKey(id) + ':' + slot, folder, name, content);
+      const files = [
+        ['cedula', 'Cédula', alumno, 'cedula_url'],
+        ['contrato', 'Contrato adjunto', alumno, 'contrato_url'],
+        ...pagos.map((pago) => ['pago:' + pago.id, 'Comprobante ' + pago.fecha + ' (#' + pago.id + ')', pago, 'comprobante_url']),
+      ];
+      const missing = [];
+      for (const [slot, name, record, field] of files) {
+        const url = record[field];
+        if (!url || driveFileId(url)) continue;
+        const file = await storedFile(url).catch(() => null);
+        if (!file) {
+          missing.push(name);
+          continue;
+        }
+        const fileId = await put(slot, name + file.extension, file.content);
+        await record.update({ [field]: fileReference(fileId) }, { transaction, silent: true });
       }
-      await put(slot, name + file.extension, file.content);
-    }
-    if (missing.length) {
-      const names = missing.length === 1 ? ' ' + missing[0] + '.' : ' Revisa los adjuntos de esta ficha.';
-      throw statusError('No se encontraron ' + missing.length + ' archivo(s) en la VPS.' + names, 409);
-    }
-    await resource.update({ sync_error: null });
-    return { folderUrl: folderUrl(folder) };
+      if (missing.length) {
+        throw statusError('Faltan archivos de la VPS para completar la sincronización: ' + missing.slice(0, 3).join(', ') + '.', 409);
+      }
+      if (generatedContract) await put('generado', 'Contrato generado.docx', generatedContract);
+      await put('ficha', 'Ficha del alumno.pdf', await studentSheet({ ...alumno.toJSON(), instructor }));
+      await DriveStudentStorage.findOrCreate({ where: { alumno_id: id }, transaction });
+      await resource.update({ sync_error: null }, { transaction });
+      return { folderUrl: folderUrl(folder), direct: true };
+    });
   } catch (error) {
     const message = syncMessage(error);
     if (resource) await resource.update({ sync_error: message }).catch(() => {});
@@ -206,12 +302,16 @@ function syncAfterSave(id, generatedContract) {
 }
 
 async function studentDriveStatus(id) {
-  const resource = await DriveResource.findByPk(folderKey(id));
+  const [resource, direct] = await Promise.all([DriveResource.findByPk(folderKey(id)), DriveStudentStorage.findByPk(id)]);
   return {
     folderUrl: resource?.folder_ready ? folderUrl(resource.drive_id) : null,
     syncError: resource?.sync_error || null,
     busy: queue.has(String(id)),
+    direct: Boolean(direct),
   };
 }
 
-module.exports = { folderUrl, scheduleSync, syncAfterSave, studentDriveStatus };
+module.exports = {
+  currentDestination, driveForSchool, folderUrl, scheduleSync, syncAfterSave, studentDriveStatus,
+  saveStudentFile, discardStudentFile, driveFileId, fileReference, isStudentFileLinked,
+};

@@ -1,28 +1,7 @@
-const fs = require('fs');
-const path = require('path');
 const { sequelize, Pago, Ingreso, Alumno } = require('../models');
-const { syncAfterSave } = require('../services/googleDriveStudents');
+const { saveStudentFile, discardStudentFile } = require('../services/googleDriveStudents');
 
-const storeReceipt = async (alumno, file) => {
-  const folder = `${alumno.nombre} - ${alumno.rut}`.replace(/[\\/:*?"<>|]/g, '');
-  const directory = path.join(__dirname, '../../escuela_de_conductores/participantes', folder);
-  const destination = path.join(directory, file.filename);
-  await fs.promises.mkdir(directory, { recursive: true });
-  await fs.promises.rename(file.path, destination);
-  return {
-    destination,
-    url: `/escuela_de_conductores/participantes/${encodeURIComponent(folder)}/${file.filename}`,
-  };
-};
-
-const discardUpload = async (filePath) => {
-  if (!filePath) return;
-  try {
-    await fs.promises.rm(filePath, { force: true });
-  } catch (error) {
-    console.error('Error al limpiar comprobante:', error);
-  }
-};
+const receiptLabel = (pago) => 'Comprobante ' + pago.fecha + ' (#' + pago.id + ')';
 
 const getByAlumno = async (req, res) => {
   try {
@@ -38,7 +17,7 @@ const getByAlumno = async (req, res) => {
 };
 
 const create = async (req, res) => {
-  let pendingFile = req.file?.path;
+  let pendingFile;
   try {
     const { alumno_id, monto, fecha, metodo_pago } = req.body;
 
@@ -46,20 +25,14 @@ const create = async (req, res) => {
       return res.status(400).json({ error: 'Alumno, monto y fecha son obligatorios' });
     }
 
-    const alumno = await Alumno.findByPk(alumno_id);
-    if (!alumno) {
-      return res.status(404).json({ error: 'Alumno no encontrado' });
-    }
-
-    let comprobante_url = null;
-    if (req.file) {
-      const receipt = await storeReceipt(alumno, req.file);
-      pendingFile = receipt.destination;
-      comprobante_url = receipt.url;
-    }
-
     const pago = await sequelize.transaction(async (transaction) => {
-      const created = await Pago.create({ alumno_id, monto, fecha, metodo_pago, comprobante_url }, { transaction });
+      const alumno = await Alumno.findByPk(alumno_id, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!alumno) return null;
+      const created = await Pago.create({ alumno_id, monto, fecha, metodo_pago }, { transaction });
+      if (req.file) {
+        pendingFile = await saveStudentFile(alumno, req.file, receiptLabel(created), transaction);
+        await created.update({ comprobante_url: pendingFile }, { transaction });
+      }
       await Ingreso.create({
         monto,
         fecha,
@@ -70,45 +43,46 @@ const create = async (req, res) => {
       return created;
     });
 
+    if (!pago) return res.status(404).json({ error: 'Alumno no encontrado' });
     pendingFile = null;
-    if (pago.comprobante_url) syncAfterSave(alumno.id);
     return res.status(201).json(pago);
   } catch (error) {
+    if (error.httpStatus) return res.status(error.httpStatus).json({ error: error.message });
     console.error('Error al crear pago:', error);
     return res.status(500).json({ error: 'Error al crear pago' });
   } finally {
-    await discardUpload(pendingFile);
+    await discardStudentFile(pendingFile);
   }
 };
 
 const attachReceipt = async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Selecciona un comprobante para subir.' });
 
-  let pendingFile = req.file.path;
+  let pendingFile;
   try {
+    const existing = await Pago.findByPk(req.params.id, { attributes: ['alumno_id'] });
+    if (!existing) return res.status(404).json({ error: 'Pago no encontrado.' });
     const result = await sequelize.transaction(async (transaction) => {
+      const alumno = await Alumno.findByPk(existing.alumno_id, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!alumno) return { status: 404, error: 'Alumno no encontrado.' };
       const pago = await Pago.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
       if (!pago) return { status: 404, error: 'Pago no encontrado.' };
       if (pago.comprobante_url) return { status: 409, error: 'El pago ya tiene un comprobante.' };
 
-      const alumno = await Alumno.findByPk(pago.alumno_id, { transaction });
-      if (!alumno) return { status: 404, error: 'Alumno no encontrado.' };
-
-      const receipt = await storeReceipt(alumno, req.file);
-      pendingFile = receipt.destination;
-      await pago.update({ comprobante_url: receipt.url }, { transaction });
+      pendingFile = await saveStudentFile(alumno, req.file, receiptLabel(pago), transaction);
+      await pago.update({ comprobante_url: pendingFile }, { transaction });
       return { pago };
     });
 
     if (!result.pago) return res.status(result.status).json({ error: result.error });
     pendingFile = null;
-    syncAfterSave(result.pago.alumno_id);
     return res.json(result.pago);
   } catch (error) {
+    if (error.httpStatus) return res.status(error.httpStatus).json({ error: error.message });
     console.error('Error al adjuntar comprobante:', error);
     return res.status(500).json({ error: 'No se pudo adjuntar el comprobante.' });
   } finally {
-    await discardUpload(pendingFile);
+    await discardStudentFile(pendingFile);
   }
 };
 

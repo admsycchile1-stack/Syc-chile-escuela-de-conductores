@@ -4,10 +4,10 @@ import api from '../../api/axios';
 import Modal from '../../components/common/Modal';
 import StatusBadge from '../../components/common/StatusBadge';
 import { formatDate, formatCurrency, formatNumberInput, parseNumberInput } from '../../utils/formatters';
-import { buildFileUrl } from '../../utils/urls';
 import FileDrop from '../../components/common/FileDrop';
 import ContractDialog from './ContractDialog';
 import DriveStudentCard from './DriveStudentCard';
+import StudentFileLink from './StudentFileLink';
 import { paymentMethods, paymentMethodLabel } from './paymentMethods';
 import './alumnos.css';
 import {
@@ -264,7 +264,7 @@ const AlumnoDetail = () => {
           <h2 className="text-lg font-semibold text-dark-50 mb-4 flex items-center gap-2">
             <HiOutlineDocumentText className="text-amber-800" /> Documentos del Alumno
           </h2>
-          <DriveStudentCard key={alumno.id} id={alumno.id} revision={driveRevision} />
+          <DriveStudentCard key={alumno.id} id={alumno.id} revision={driveRevision} onSynced={fetchAlumno} />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="bg-dark-900/50 p-4 rounded-xl border border-dark-700/30">
               <div className="flex items-center justify-between mb-2">
@@ -274,10 +274,7 @@ const AlumnoDetail = () => {
               </div>
               {alumno.cedula_url ? (
                 <div className="flex items-center gap-2 mb-2">
-                  <a href={buildFileUrl(alumno.cedula_url)} target="_blank" rel="noopener noreferrer"
-                    className="text-primary-400 hover:text-primary-300 text-sm flex items-center gap-1">
-                    Ver Documento Actual
-                  </a>
+                  <StudentFileLink reference={alumno.cedula_url} label="cédula" />
                   <button
                     type="button"
                     onClick={() => handleDocumentoDelete('cedula')}
@@ -302,10 +299,7 @@ const AlumnoDetail = () => {
               </div>
               {alumno.contrato_url ? (
                 <div className="flex items-center gap-2 mb-2">
-                  <a href={buildFileUrl(alumno.contrato_url)} target="_blank" rel="noopener noreferrer"
-                    className="text-primary-400 hover:text-primary-300 text-sm flex items-center gap-1">
-                    Ver Documento Actual
-                  </a>
+                  <StudentFileLink reference={alumno.contrato_url} label="contrato" />
                   <button
                     type="button"
                     onClick={() => handleDocumentoDelete('contrato')}
@@ -413,8 +407,7 @@ const AlumnoDetail = () => {
                     <td className="table-cell">{paymentMethodLabel(pago.metodo_pago)}</td>
                     <td className="table-cell">
                       {pago.comprobante_url ? (
-                        <a href={buildFileUrl(pago.comprobante_url)} target="_blank" rel="noopener noreferrer"
-                          className="text-primary-400 hover:text-primary-300 text-sm">Ver comprobante</a>
+                        <StudentFileLink reference={pago.comprobante_url} label="comprobante" />
                       ) : (
                         <FileDrop label={'Adjuntar comprobante del pago del ' + formatDate(pago.fecha)} allowEmail
                           busy={uploads[pago.id]?.busy} onFile={(file) => handleReceiptUpload(pago.id, file)} />

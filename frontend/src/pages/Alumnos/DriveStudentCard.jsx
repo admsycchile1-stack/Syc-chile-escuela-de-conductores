@@ -4,7 +4,7 @@ import { HiOutlineCloud } from 'react-icons/hi';
 import api from '../../api/axios';
 import { DriveFolderLink } from '../Integraciones/GoogleDrive';
 
-const DriveStudentCard = ({ id, revision }) => {
+const DriveStudentCard = ({ id, revision, onSynced }) => {
   const [connection, setConnection] = useState(null);
   const [student, setStudent] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -53,7 +53,8 @@ const DriveStudentCard = ({ id, revision }) => {
     try {
       const { data } = await api.post('/google-drive/students/' + id + '/sync');
       setStudent({ ...data, busy: false });
-      setMessage('Ficha y documentos copiados a Google Drive.');
+      setMessage('Sincronización completa. Los nuevos adjuntos se guardarán directamente en Drive.');
+      onSynced();
     } catch (failure) {
       setError(failure.response?.data?.error || 'No se pudo completar la copia en Drive.');
       try {
@@ -74,21 +75,21 @@ const DriveStudentCard = ({ id, revision }) => {
         {!error && !student?.syncError && (
           <p className="text-sm text-dark-400 mt-1" role="status">
             {loading ? 'Consultando conexión…' : saving || student?.busy ? 'Copiando documentos…'
-              : message || (student?.folderUrl ? 'Carpeta del alumno disponible en Drive.'
-                : connection?.connected ? 'Copia la ficha y los documentos de este alumno y activa las copias futuras.'
-                  : 'Conecta la cuenta de Google Drive de la escuela para empezar.')}
+              : message || (student?.direct ? 'Almacenamiento directo en Drive activo.'
+                : connection?.destinationReady ? 'Copia los archivos existentes y activa el almacenamiento directo en Drive.'
+                  : 'Configura la carpeta 0. ALUMNOS en Google Drive para empezar.')}
           </p>
         )}
         {(error || student?.syncError) && <p className="student-upload-error mt-1" role="alert">{error || student.syncError}</p>}
       </div>
       <div className="flex flex-wrap gap-2">
         {student?.folderUrl && <DriveFolderLink url={student.folderUrl} />}
-        {connection?.connected && (
+        {connection?.destinationReady && (
           <button type="button" className="btn-primary" disabled={saving || student?.busy} onClick={sync}>
             Sincronizar con Drive
           </button>
         )}
-        {!loading && !connection?.connected && (
+        {!loading && !connection?.destinationReady && (
           <Link to="/integraciones/google-drive" className="btn-secondary">Configurar Google Drive</Link>
         )}
       </div>

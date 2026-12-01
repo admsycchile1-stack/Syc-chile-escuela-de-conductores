@@ -45,6 +45,7 @@ const allowedOrigins = parseCorsOrigins();
 // Middleware
 app.use(cors((req, callback) => callback(null, {
   credentials: req.path === '/api/google-drive/authorize',
+  exposedHeaders: req.path.startsWith('/api/google-drive/files/') ? ['Content-Disposition'] : undefined,
   origin(origin, callback) {
     if (!allowedOrigins || !origin || allowedOrigins.includes(origin)) {
       return callback(null, true);

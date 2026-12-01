@@ -1,17 +1,6 @@
-const { Alumno, Instructor, Examen, Pago, Ingreso } = require('../models');
+const { sequelize, Alumno, Instructor, Examen, Pago, Ingreso } = require('../models');
 const { Op, col, fn, where: sqlWhere } = require('sequelize');
-const fs = require('fs');
-const path = require('path');
-const { syncAfterSave } = require('../services/googleDriveStudents');
-
-const deleteStoredFile = (fileUrl) => {
-  if (!fileUrl) return;
-
-  const filePath = path.join(__dirname, '../..', fileUrl);
-  if (fs.existsSync(filePath)) {
-    fs.unlinkSync(filePath);
-  }
-};
+const { syncAfterSave, saveStudentFile, discardStudentFile } = require('../services/googleDriveStudents');
 
 const getAll = async (req, res) => {
   try {
@@ -128,6 +117,8 @@ const create = async (req, res) => {
     }
 
     const data = { ...req.body };
+    delete data.cedula_url;
+    delete data.contrato_url;
     for (const key in data) {
       if (data[key] === '') {
         data[key] = null;
@@ -166,6 +157,8 @@ const update = async (req, res) => {
     }
 
     const data = { ...req.body };
+    delete data.cedula_url;
+    delete data.contrato_url;
     for (const key in data) {
       if (data[key] === '') {
         data[key] = null;
@@ -211,64 +204,52 @@ const remove = async (req, res) => {
 };
 
 const uploadDocumentoAlumno = async (req, res) => {
+  let pendingFile;
   try {
-    const alumno = await Alumno.findByPk(req.params.id);
-    if (!alumno) return res.status(404).json({ error: 'Alumno no encontrado' });
-
     if (!req.file) return res.status(400).json({ error: 'No se subió ningún archivo' });
-    const { tipoDocumento } = req.body; // 'cedula' o 'contrato'
-
+    const { tipoDocumento } = req.body;
     if (!['cedula', 'contrato'].includes(tipoDocumento)) {
       return res.status(400).json({ error: 'Tipo de documento no válido' });
     }
-
-    const folderName = `${alumno.nombre} - ${alumno.rut}`.replace(/[\\/:*?"<>|]/g, '');
-    const participantDir = path.join(__dirname, '../../escuela_de_conductores/participantes', folderName);
-    
-    if (!fs.existsSync(participantDir)) {
-      fs.mkdirSync(participantDir, { recursive: true });
-    }
-    
-    const newPath = path.join(participantDir, req.file.filename);
-    fs.renameSync(req.file.path, newPath);
-    
-    const fileUrl = `/escuela_de_conductores/participantes/${encodeURIComponent(folderName)}/${req.file.filename}`;
-    
-    if (tipoDocumento === 'cedula') {
-      deleteStoredFile(alumno.cedula_url);
-      await alumno.update({ cedula_url: fileUrl });
-    } else {
-      deleteStoredFile(alumno.contrato_url);
-      await alumno.update({ contrato_url: fileUrl });
-    }
-
-    res.json({ message: 'Documento subido correctamente', url: fileUrl });
-    syncAfterSave(alumno.id);
+    const field = tipoDocumento + '_url';
+    const result = await sequelize.transaction(async (transaction) => {
+      const alumno = await Alumno.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!alumno) return null;
+      const previous = alumno[field];
+      const label = tipoDocumento === 'cedula' ? 'Cédula' : 'Contrato adjunto';
+      pendingFile = await saveStudentFile(alumno, req.file, label, transaction);
+      await alumno.update({ [field]: pendingFile }, { transaction });
+      return { previous, url: pendingFile };
+    });
+    if (!result) return res.status(404).json({ error: 'Alumno no encontrado' });
+    pendingFile = null;
+    await discardStudentFile(result.previous);
+    return res.json({ message: 'Documento subido correctamente', url: result.url });
   } catch (error) {
+    await discardStudentFile(pendingFile);
+    if (error.httpStatus) return res.status(error.httpStatus).json({ error: error.message });
     console.error('Error al subir documento:', error);
-    res.status(500).json({ error: 'Error al subir documento' });
+    return res.status(500).json({ error: 'Error al subir documento' });
   }
 };
 
 const deleteDocumentoAlumno = async (req, res) => {
   try {
-    const alumno = await Alumno.findByPk(req.params.id);
-    if (!alumno) {
-      return res.status(404).json({ error: 'Alumno no encontrado' });
-    }
-
     const { tipoDocumento } = req.params;
     if (!['cedula', 'contrato'].includes(tipoDocumento)) {
       return res.status(400).json({ error: 'Tipo de documento no válido' });
     }
 
     const field = tipoDocumento === 'cedula' ? 'cedula_url' : 'contrato_url';
-    if (!alumno[field]) {
-      return res.status(404).json({ error: 'El documento no existe' });
-    }
-
-    deleteStoredFile(alumno[field]);
-    await alumno.update({ [field]: null });
+    const previous = await sequelize.transaction(async (transaction) => {
+      const alumno = await Alumno.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
+      const reference = alumno?.[field];
+      if (!reference) return null;
+      await alumno.update({ [field]: null }, { transaction });
+      return reference;
+    });
+    if (!previous) return res.status(404).json({ error: 'El documento no existe' });
+    await discardStudentFile(previous);
 
     res.json({ message: 'Documento eliminado correctamente' });
   } catch (error) {

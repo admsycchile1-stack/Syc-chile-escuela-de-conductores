@@ -53,7 +53,7 @@ const fileFilter = (req, file, cb) => {
 };
 
 const uploadComprobante = multer({
-  storage: createStorage('escuela', 'tmp'), // Se moverá en el controlador
+  storage: multer.memoryStorage(),
   fileFilter,
   limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
 });
@@ -93,7 +93,7 @@ const uploadDocumento = multer({
 });
 
 const uploadParticipanteFile = multer({
-  storage: createStorage('escuela', 'tmp'), // Temporal, movido por el controlador
+  storage: multer.memoryStorage(),
   fileFilter,
   limits: { fileSize: 50 * 1024 * 1024 },
 });

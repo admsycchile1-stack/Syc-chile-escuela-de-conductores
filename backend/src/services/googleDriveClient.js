@@ -2,6 +2,7 @@ const { createHash, randomBytes, createCipheriv, createDecipheriv, hkdfSync } = 
 
 const scope = 'https://www.googleapis.com/auth/drive.file';
 const folderMime = 'application/vnd.google-apps.folder';
+const destinationName = '0. ALUMNOS';
 const fields = 'id,name,mimeType,parents,trashed,md5Checksum';
 
 const getConfig = () => {
@@ -58,9 +59,9 @@ function driveClient(accessToken) {
     ...options, headers: { Authorization: 'Bearer ' + accessToken, ...options.headers },
   }, responseOptions);
   const filePath = (id) => '/drive/v3/files/' + encodeURIComponent(id) + '?fields=' + fields;
-  const get = async (id) => {
+  const get = async (id, extraFields) => {
     try {
-      return await request(filePath(id));
+      return await request(filePath(id) + (extraFields ? ',' + extraFields : ''));
     } catch (error) {
       if (error.googleStatus === 404) return null;
       throw error;
@@ -76,7 +77,11 @@ function driveClient(accessToken) {
     get,
     createFolder: (metadata) => request('/drive/v3/files?fields=' + fields,
       jsonOptions('POST', { ...metadata, mimeType: folderMime })),
-    update: (id, metadata) => request(filePath(id), jsonOptions('PATCH', metadata)),
+    update: (id, metadata, params = {}) => {
+      const query = new URLSearchParams(params).toString();
+      return request(filePath(id) + (query ? '&' + query : ''), jsonOptions('PATCH', metadata));
+    },
+    download: (id) => request('/drive/v3/files/' + encodeURIComponent(id) + '?alt=media', {}, { raw: true, timeout: 120000 }),
     upload: async (id, exists, metadata, mimeType, content) => {
       const resource = '/upload/drive/v3/files' + (exists ? '/' + encodeURIComponent(id) : '');
       const method = exists ? 'PATCH' : 'POST';
@@ -108,4 +113,4 @@ function driveClient(accessToken) {
   };
 }
 
-module.exports = { getConfig, digest, encrypt, decrypt, scope, folderMime, tokenRequest, driveClient };
+module.exports = { getConfig, digest, encrypt, decrypt, scope, folderMime, destinationName, tokenRequest, driveClient };

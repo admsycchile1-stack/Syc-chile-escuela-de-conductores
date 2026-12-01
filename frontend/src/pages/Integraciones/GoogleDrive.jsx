@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { HiOutlineCloud, HiOutlineExternalLink } from 'react-icons/hi';
 import api from '../../api/axios';
+import { buildFolderPicker } from './drivePicker';
 
 const results = {
   conectado: 'La cuenta de Google Drive de la escuela quedó conectada.',
@@ -24,6 +25,14 @@ const GoogleDrive = () => {
   const [connection, setConnection] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const picker = useRef(null);
+  const pickerRequest = useRef(null);
+
+  useEffect(() => () => {
+    pickerRequest.current?.abort();
+    picker.current?.dispose();
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -47,6 +56,43 @@ const GoogleDrive = () => {
     }
   };
 
+  const selectFolder = async () => {
+    setBusy(true);
+    setError('');
+    setMessage('');
+    const controller = new AbortController();
+    pickerRequest.current = controller;
+    try {
+      const { data } = await api.post('/google-drive/picker', undefined, { signal: controller.signal });
+      const dialog = await buildFolderPicker(data, async (folderId) => {
+        picker.current?.dispose();
+        picker.current = null;
+        if (controller.signal.aborted) return;
+        try {
+          if (folderId) {
+            const { data: destination } = await api.put('/google-drive/destination', { folderId }, { signal: controller.signal });
+            setConnection((current) => ({ ...current, ...destination }));
+            setMessage('La carpeta 0. ALUMNOS quedó vinculada.');
+          }
+        } catch (failure) {
+          if (!controller.signal.aborted) setError(failure.response?.data?.error || 'No se pudo guardar la carpeta.');
+        } finally {
+          if (!controller.signal.aborted) setBusy(false);
+        }
+      });
+      if (controller.signal.aborted) {
+        dialog.dispose();
+        return;
+      }
+      picker.current = dialog;
+      dialog.setVisible(true);
+    } catch (failure) {
+      if (controller.signal.aborted) return;
+      setError(failure.response?.data?.error || 'No se pudo abrir el selector de Google Drive.');
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <header>
@@ -64,26 +110,44 @@ const GoogleDrive = () => {
           </p>
         )}
         {error && <p role="alert" className="student-upload-error">{error}</p>}
+        {message && <p role="status" className="text-emerald-800 text-sm">{message}</p>}
         {!connection && !error && <p role="status" className="text-sm">Consultando conexión…</p>}
         {connection && (
           <>
             <p className="text-sm text-dark-400">
-              {connection.connected ? 'Conectado. Para probar, abre la ficha de un alumno y selecciona Sincronizar con Drive.'
+              {connection.connected ? 'Cuenta de Google Drive conectada.'
                 : connection.configured ? 'Autoriza con la cuenta de Google de la escuela.'
                   : 'Agrega las credenciales de Google Drive en Dokploy y vuelve a desplegar la aplicación.'}
             </p>
-            <p className="text-sm text-dark-400">Durante la prueba, el sistema conserva los archivos de la VPS.</p>
+            {connection.connected && (
+              <div className="space-y-1">
+                <h3 className="font-medium">Carpeta de alumnos</h3>
+                <p className="text-sm text-dark-400">Mi unidad → ESCUELA DE CONDUCTORES SYC CHILE → 0. ALUMNOS</p>
+                <p className="text-sm text-dark-400">{connection.destinationReady
+                  ? 'Al sincronizar un alumno se copian sus documentos existentes y se activa la subida directa a Drive.'
+                  : 'Selecciona 0. ALUMNOS para habilitar la sincronización. Las subcarpetas heredan el acceso de esa carpeta.'}</p>
+                {!connection.pickerConfigured && connection.canConnect && (
+                  <p className="text-sm text-dark-400">Falta configurar Google Picker en Dokploy.</p>
+                )}
+              </div>
+            )}
             {connection.configured && !connection.canConnect && (
               <p className="text-sm text-dark-400">La autorización de la cuenta la gestiona el administrador.</p>
             )}
             <div className="flex flex-wrap items-center gap-2">
               {connection.canConnect && connection.configured && (
                 <button type="button" className="btn-primary" onClick={connect} disabled={busy}>
-                  {busy ? 'Abriendo Google…' : connection.connected ? 'Volver a autorizar' : 'Conectar Google Drive'}
+                  {connection.connected ? 'Volver a autorizar' : 'Conectar Google Drive'}
+                </button>
+              )}
+              {connection.connected && connection.canConnect && connection.pickerConfigured && (
+                <button type="button" className={connection.destinationReady ? 'btn-secondary' : 'btn-primary'}
+                  onClick={selectFolder} disabled={busy}>
+                  {connection.destinationReady ? 'Cambiar carpeta de alumnos' : 'Seleccionar carpeta de alumnos'}
                 </button>
               )}
               {connection.folderUrl && <DriveFolderLink url={connection.folderUrl} />}
-              {connection.connected && <Link to="/alumnos" className="btn-secondary">Ir a Alumnos</Link>}
+              {connection.destinationReady && <Link to="/alumnos" className="btn-secondary">Ir a Alumnos</Link>}
             </div>
           </>
         )}
