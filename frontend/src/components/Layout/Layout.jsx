@@ -63,7 +63,7 @@ const Layout = () => {
           </div>
           <div className="syc-topbar-date"><HiOutlineCalendar aria-hidden="true" />{dateFormat.format(new Date())}</div>
         </header>
-        <main className="syc-content" id="contenido">
+        <main className={pathname === '/alumnos' || pathname === '/alumnos/' ? 'syc-content syc-content-wide' : 'syc-content'} id="contenido">
           <Outlet />
         </main>
       </div>

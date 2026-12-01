@@ -1,0 +1,65 @@
+.syc-content.syc-content-wide { max-width: none; padding-inline: clamp(12px, 1.65vw, 30px); }
+
+.students-scroll { overflow-x: auto; }
+.students-table { width: 100%; min-width: 1050px; }
+.students-table .table-header { padding: 0; }
+.students-table .table-header:last-child { padding-inline: 12px; }
+.students-table .table-cell { padding: 8px 12px; }
+.students-table .students-name { min-width: 150px; }
+.students-table .students-email { min-width: 130px; overflow-wrap: anywhere; }
+.students-table .students-nowrap { white-space: nowrap; }
+.students-sort {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  padding: 11px 10px;
+  text-align: left;
+}
+.students-sort:hover, [aria-sort] > .students-sort { background: #e3ebdf; color: #183b32; }
+.students-sort:focus-visible { outline-offset: -2px; }
+.students-sort svg { flex-shrink: 0; font-size: 13px; }
+.students-select {
+  width: 100%;
+  min-width: 112px;
+  max-width: 220px;
+  padding: 5px 25px 5px 7px;
+  border: 1px solid #cfdbcf;
+  border-radius: 6px;
+  background: #fbfcf8;
+  color: #203d34;
+  font-size: .78rem;
+  font-weight: 650;
+}
+.students-select:hover { border-color: #6d967f; }
+.students-select:disabled { opacity: .65; }
+.students-select[data-status='en_curso'] { background: #e8f1fb; color: #254c7d; }
+.students-select[data-status='finalizado'] { background: #e1efe5; color: #255940; }
+.students-select[data-status='abandonado'] { background: #faeae7; color: #843830; }
+.students-receipt { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; }
+.students-receipt:hover { text-decoration: underline; }
+.students-receipt svg { flex-shrink: 0; }
+.student-file-drop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border: 1px dashed #9cae9f;
+  border-radius: 7px;
+  background: #f5f8f1;
+  color: #244b3c;
+  cursor: pointer;
+  font-size: .78rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.student-file-drop > :not(input) { pointer-events: none; }
+.student-file-drop > svg { flex: 0 0 16px; height: 16px; }
+.student-file-drop > span { overflow-wrap: anywhere; }
+.student-file-drop:hover, .student-file-drop.is-dragging { border-color: #396a53; background: #e2eee1; }
+.student-file-drop:focus-within { outline: 2px solid #367357; outline-offset: 2px; }
+.student-file-drop:has(input:disabled) { cursor: wait; opacity: .7; }
+.student-upload-error { margin-top: 5px; color: #8b2727; font-size: .8rem; }
+.student-payments:target { scroll-margin-top: 16px; }
+.student-payments .student-file-drop { min-width: 150px; }
+.student-payments th, .student-payments .table-cell:first-child { white-space: nowrap; }

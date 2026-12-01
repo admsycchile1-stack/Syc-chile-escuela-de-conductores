@@ -1,20 +1,25 @@
-import React, { useState, useEffect } from 'react';
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { Link, useParams, useNavigate, useLocation } from 'react-router-dom';
 import api from '../../api/axios';
 import Modal from '../../components/common/Modal';
 import StatusBadge from '../../components/common/StatusBadge';
 import { formatDate, formatCurrency, formatNumberInput, parseNumberInput } from '../../utils/formatters';
 import { buildFileUrl } from '../../utils/urls';
+import StudentFileDrop from './StudentFileDrop';
+import { paymentMethods, paymentMethodLabel } from './paymentMethods';
+import './alumnos.css';
 import {
   HiOutlineArrowLeft, HiOutlineUser, HiOutlinePhone, HiOutlineLocationMarker,
   HiOutlineCalendar, HiOutlineCash, HiOutlineClipboardCheck, HiOutlinePlus,
-  HiOutlineTrash, HiOutlineCheckCircle, HiOutlineXCircle, HiOutlineUpload,
+  HiOutlineTrash, HiOutlineCheckCircle, HiOutlineXCircle,
   HiOutlineDocumentText, HiOutlineIdentification, HiOutlineMail,
 } from 'react-icons/hi';
 
 const AlumnoDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { hash } = useLocation();
+  const payments = useRef(null);
   const [alumno, setAlumno] = useState(null);
   const [examenes, setExamenes] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -22,6 +27,15 @@ const AlumnoDetail = () => {
   const [pagoForm, setPagoForm] = useState({ monto: '', fecha: '', metodo_pago: '' });
   const [comprobanteFile, setComprobanteFile] = useState(null);
   const [pagoError, setPagoError] = useState('');
+  const [savingPayment, setSavingPayment] = useState(false);
+  const [uploads, setUploads] = useState({});
+
+  const alumnoId = alumno?.id;
+  useEffect(() => {
+    if (hash !== '#pagos' || String(alumnoId) !== id) return;
+    payments.current?.focus({ preventScroll: true });
+    payments.current?.scrollIntoView({ block: 'start' });
+  }, [hash, alumnoId, id]);
 
   const fetchAlumno = async () => {
     try {
@@ -89,6 +103,7 @@ const AlumnoDetail = () => {
   const handlePagoSubmit = async (e) => {
     e.preventDefault();
     setPagoError('');
+    setSavingPayment(true);
     try {
       const formData = new FormData();
       formData.append('alumno_id', id);
@@ -104,6 +119,8 @@ const AlumnoDetail = () => {
       fetchAlumno();
     } catch (err) {
       setPagoError(err.response?.data?.error || 'Error al registrar pago');
+    } finally {
+      setSavingPayment(false);
     }
   };
 
@@ -118,18 +135,36 @@ const AlumnoDetail = () => {
   };
 
   const handleDocumentoUpload = async (tipo, file) => {
-    if (!file) return;
+    setUploads((current) => ({ ...current, [tipo]: { busy: true } }));
     try {
       const formData = new FormData();
       formData.append('archivo', file);
       formData.append('tipoDocumento', tipo);
       
-      await api.post(`/alumnos/${id}/documentos`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
-      fetchAlumno();
+      const { data } = await api.post(`/alumnos/${id}/documentos`, formData);
+      setAlumno((current) => ({ ...current, [tipo + '_url']: data.url }));
+      setUploads((current) => ({ ...current, [tipo]: {} }));
     } catch (err) {
-      alert(err.response?.data?.error || 'Error al subir documento');
+      const error = err.response?.data?.error || 'No se pudo subir el documento.';
+      setUploads((current) => ({ ...current, [tipo]: { error } }));
+    }
+  };
+
+  const handleReceiptUpload = async (paymentId, file) => {
+    setUploads((current) => ({ ...current, [paymentId]: { busy: true } }));
+    try {
+      const formData = new FormData();
+      formData.append('comprobante', file);
+      const { data } = await api.patch(`/pagos/${paymentId}/comprobante`, formData);
+      setAlumno((current) => ({
+        ...current,
+        pagos: current.pagos.map((pago) => pago.id === paymentId ? data : pago),
+      }));
+      setUploads((current) => ({ ...current, [paymentId]: { message: 'Comprobante adjuntado.' } }));
+    } catch (err) {
+      const error = err.response?.data?.error || 'No se pudo adjuntar el comprobante.';
+      if (err.response?.status === 409) fetchAlumno();
+      setUploads((current) => ({ ...current, [paymentId]: { error } }));
     }
   };
 
@@ -204,7 +239,7 @@ const AlumnoDetail = () => {
               { icon: HiOutlineCalendar, label: 'Fecha Inicio', value: formatDate(alumno.fecha_inicio) },
               { icon: HiOutlineCalendar, label: 'Fecha Término', value: formatDate(alumno.fecha_termino) },
               { icon: HiOutlineUser, label: 'Instructor', value: alumno.instructor?.nombre },
-              { icon: HiOutlineCash, label: 'Medio de Pago', value: alumno.medio_pago },
+              { icon: HiOutlineCash, label: 'Medio de Pago', value: paymentMethodLabel(alumno.medio_pago) },
               { icon: HiOutlineCash, label: 'Valor del Curso', value: alumno.valor_curso ? formatCurrency(alumno.valor_curso) : null },
             ].map(({ icon: Icon, label, value }) => (
               <div key={label} className="flex items-center gap-3 py-2 border-b border-dark-700/30 last:border-0">
@@ -245,11 +280,9 @@ const AlumnoDetail = () => {
               ) : (
                 <span className="text-dark-500 text-sm block mb-2">No subida</span>
               )}
-              <label className="flex items-center gap-2 btn-secondary cursor-pointer text-xs w-fit">
-                <HiOutlineUpload /> {alumno.cedula_url ? 'Actualizar' : 'Subir'}
-                <input type="file" className="hidden" accept="image/*,.pdf"
-                  onChange={(e) => handleDocumentoUpload('cedula', e.target.files[0])} />
-              </label>
+              <StudentFileDrop label="Subir cédula" maxSizeMB={50} busy={uploads.cedula?.busy}
+                onFile={(file) => handleDocumentoUpload('cedula', file)} />
+              {uploads.cedula?.error && <p className="student-upload-error" role="alert">{uploads.cedula.error}</p>}
             </div>
 
             <div className="bg-dark-900/50 p-4 rounded-xl border border-dark-700/30">
@@ -275,11 +308,9 @@ const AlumnoDetail = () => {
               ) : (
                 <span className="text-dark-500 text-sm block mb-2">No subido</span>
               )}
-              <label className="flex items-center gap-2 btn-secondary cursor-pointer text-xs w-fit">
-                <HiOutlineUpload /> {alumno.contrato_url ? 'Actualizar' : 'Subir'}
-                <input type="file" className="hidden" accept="image/*,.pdf"
-                  onChange={(e) => handleDocumentoUpload('contrato', e.target.files[0])} />
-              </label>
+              <StudentFileDrop label="Subir contrato" maxSizeMB={50} busy={uploads.contrato?.busy}
+                onFile={(file) => handleDocumentoUpload('contrato', file)} />
+              {uploads.contrato?.error && <p className="student-upload-error" role="alert">{uploads.contrato.error}</p>}
             </div>
           </div>
         </div>
@@ -337,10 +368,9 @@ const AlumnoDetail = () => {
         </div>
       </div>
 
-      {/* Payments */}
-      <div className="glass-card p-6">
+      <section className="glass-card p-4 sm:p-6 student-payments" id="pagos" ref={payments} tabIndex={-1} aria-labelledby="pagos-titulo">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-dark-50 flex items-center gap-2">
+          <h2 id="pagos-titulo" className="text-lg font-semibold text-dark-50 flex items-center gap-2">
             <HiOutlineCash className="text-amber-800" /> Pagos
           </h2>
           <button onClick={() => { setShowPagoModal(true); setPagoError(''); }}
@@ -368,15 +398,20 @@ const AlumnoDetail = () => {
                   <tr key={pago.id} className="hover:bg-dark-800/40 transition-colors">
                     <td className="table-cell">{formatDate(pago.fecha)}</td>
                     <td className="table-cell font-medium text-emerald-800">{formatCurrency(pago.monto)}</td>
-                    <td className="table-cell capitalize">{pago.metodo_pago || '-'}</td>
+                    <td className="table-cell">{paymentMethodLabel(pago.metodo_pago)}</td>
                     <td className="table-cell">
                       {pago.comprobante_url ? (
                         <a href={buildFileUrl(pago.comprobante_url)} target="_blank" rel="noopener noreferrer"
-                          className="text-primary-400 hover:text-primary-300 text-sm">Ver</a>
-                      ) : '-'}
+                          className="text-primary-400 hover:text-primary-300 text-sm">Ver comprobante</a>
+                      ) : (
+                        <StudentFileDrop label={'Adjuntar comprobante del pago del ' + formatDate(pago.fecha)}
+                          busy={uploads[pago.id]?.busy} onFile={(file) => handleReceiptUpload(pago.id, file)} />
+                      )}
+                      {uploads[pago.id]?.error && <p className="student-upload-error" role="alert">{uploads[pago.id].error}</p>}
+                      {uploads[pago.id]?.message && <p className="text-primary-600 text-xs mt-1" role="status">{uploads[pago.id].message}</p>}
                     </td>
                     <td className="table-cell text-right">
-                      <button onClick={() => handleDeletePago(pago.id)}
+                      <button onClick={() => handleDeletePago(pago.id)} aria-label="Eliminar pago" disabled={uploads[pago.id]?.busy}
                         className="p-2 rounded-lg text-dark-400 hover:text-red-800 hover:bg-red-500/10 transition-all">
                         <HiOutlineTrash />
                       </button>
@@ -387,49 +422,40 @@ const AlumnoDetail = () => {
             </table>
           </div>
         )}
-      </div>
+      </section>
 
       {/* Payment Modal */}
-      <Modal isOpen={showPagoModal} onClose={() => setShowPagoModal(false)} title="Registrar Pago">
+      <Modal isOpen={showPagoModal} onClose={() => { if (!savingPayment) setShowPagoModal(false); }} title="Registrar Pago">
         {pagoError && (
           <div className="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-800 text-sm">{pagoError}</div>
         )}
         <form onSubmit={handlePagoSubmit} className="space-y-4">
           <div>
-            <label className="label-field">Monto *</label>
-            <input type="text" value={pagoForm.monto} onChange={(e) => setPagoForm({ ...pagoForm, monto: formatNumberInput(e.target.value) })}
+            <label className="label-field" htmlFor="payment-amount">Monto *</label>
+            <input id="payment-amount" type="text" value={pagoForm.monto} onChange={(e) => setPagoForm({ ...pagoForm, monto: formatNumberInput(e.target.value) })}
               className="input-field" required placeholder="1.000" />
           </div>
           <div>
-            <label className="label-field">Fecha *</label>
-            <input type="date" value={pagoForm.fecha} onChange={(e) => setPagoForm({ ...pagoForm, fecha: e.target.value })}
+            <label className="label-field" htmlFor="payment-date">Fecha *</label>
+            <input id="payment-date" type="date" value={pagoForm.fecha} onChange={(e) => setPagoForm({ ...pagoForm, fecha: e.target.value })}
               className="input-field" required />
           </div>
           <div>
-            <label className="label-field">Método de Pago</label>
-            <select value={pagoForm.metodo_pago} onChange={(e) => setPagoForm({ ...pagoForm, metodo_pago: e.target.value })}
+            <label className="label-field" htmlFor="payment-method">Método de Pago</label>
+            <select id="payment-method" value={pagoForm.metodo_pago} onChange={(e) => setPagoForm({ ...pagoForm, metodo_pago: e.target.value })}
               className="select-field">
               <option value="">Seleccionar</option>
-              <option value="efectivo">Efectivo</option>
-              <option value="transferencia">Transferencia</option>
-              <option value="tarjeta">Tarjeta</option>
-              <option value="otro">Otro</option>
+              {paymentMethods.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
             </select>
           </div>
           <div>
             <label className="label-field">Comprobante</label>
-            <div className="flex items-center gap-2">
-              <label className="flex items-center gap-2 btn-secondary cursor-pointer text-sm">
-                <HiOutlineUpload /> Seleccionar archivo
-                <input type="file" className="hidden" accept="image/*,.pdf"
-                  onChange={(e) => setComprobanteFile(e.target.files[0])} />
-              </label>
-              {comprobanteFile && <span className="text-dark-400 text-sm truncate">{comprobanteFile.name}</span>}
-            </div>
+            <StudentFileDrop label="Seleccionar comprobante" file={comprobanteFile}
+              onFile={setComprobanteFile} busy={savingPayment} />
           </div>
           <div className="flex gap-3 pt-4 border-t border-dark-700/50">
-            <button type="button" onClick={() => setShowPagoModal(false)} className="btn-secondary flex-1">Cancelar</button>
-            <button type="submit" className="btn-primary flex-1">Registrar Pago</button>
+            <button type="button" onClick={() => setShowPagoModal(false)} disabled={savingPayment} className="btn-secondary flex-1">Cancelar</button>
+            <button type="submit" disabled={savingPayment} className="btn-primary flex-1">{savingPayment ? 'Guardando…' : 'Registrar Pago'}</button>
           </div>
         </form>
       </Modal>
