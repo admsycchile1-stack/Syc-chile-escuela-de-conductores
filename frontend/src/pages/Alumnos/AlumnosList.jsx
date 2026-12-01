@@ -8,10 +8,12 @@ import './alumnos.css';
 import { formatDate, formatCurrency, formatRut, formatNumberInput, parseNumberInput } from '../../utils/formatters';
 import {
   HiOutlinePlus, HiOutlineSearch, HiOutlinePencil, HiOutlineTrash,
-  HiOutlineEye, HiOutlineFilter, HiOutlineSwitchVertical, HiOutlineArrowUp, HiOutlineArrowDown, HiOutlineChevronRight,
+  HiOutlineEye, HiOutlineSwitchVertical, HiOutlineArrowUp, HiOutlineArrowDown, HiOutlineChevronRight,
 } from 'react-icons/hi';
 
 const courseStates = { en_curso: 'En curso', finalizado: 'Finalizado', abandonado: 'Abandonado' };
+const months = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto',
+  'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
 const receiptLabel = (student) => {
   if (!student.total_pagos) return 'Sin pagos';
@@ -59,6 +61,10 @@ const AlumnosList = () => {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filterEstado, setFilterEstado] = useState('');
+  const [filterMonth, setFilterMonth] = useState('');
+  const [filterYear, setFilterYear] = useState('');
+  const [filterInstructor, setFilterInstructor] = useState('');
+  const [years, setYears] = useState([]);
   const [sort, setSort] = useState(null);
   const [pendingRows, setPendingRows] = useState({});
   const [listError, setListError] = useState('');
@@ -74,13 +80,30 @@ const AlumnosList = () => {
   const [error, setError] = useState('');
 
   const refreshAlumnos = () => setReload((current) => current + 1);
+  const hasFilters = Boolean(search || filterEstado || filterMonth || filterYear || filterInstructor);
+  const availableYears = filterYear && !years.includes(Number(filterYear))
+    ? [...years, Number(filterYear)].sort((a, b) => b - a) : years;
 
   const sortedStudents = useMemo(() => {
-    const visible = filterEstado ? alumnos.filter((alumno) => alumno.estado === filterEstado) : alumnos;
+    const visible = alumnos.filter((alumno) => {
+      if (filterEstado && alumno.estado !== filterEstado) return false;
+      if (filterYear && alumno.fecha_inicio?.slice(0, 4) !== filterYear) return false;
+      if (filterMonth && Number(alumno.fecha_inicio?.slice(5, 7)) !== Number(filterMonth)) return false;
+      return !filterInstructor || (filterInstructor === 'sin_asignar'
+        ? alumno.instructor_id == null : String(alumno.instructor_id) === filterInstructor);
+    });
     if (!sort) return visible;
     const { value } = columns.find(({ key }) => key === sort.key);
     return [...visible].sort((a, b) => compareValues(value(a), value(b), sort.direction));
-  }, [alumnos, filterEstado, sort]);
+  }, [alumnos, filterEstado, filterMonth, filterYear, filterInstructor, sort]);
+
+  const clearFilters = () => {
+    setSearch('');
+    setFilterEstado('');
+    setFilterMonth('');
+    setFilterYear('');
+    setFilterInstructor('');
+  };
 
   const sortBy = (key) => setSort((current) => ({
     key,
@@ -118,17 +141,28 @@ const AlumnosList = () => {
 
   useEffect(() => {
     const controller = new AbortController();
-    const params = { search: search || undefined, estado: filterEstado || undefined };
+    const params = {
+      search: search || undefined, estado: filterEstado || undefined, mes: filterMonth || undefined,
+      anio: filterYear || undefined, instructor_id: filterInstructor || undefined,
+    };
     api.get('/alumnos', { params, signal: controller.signal })
       .then(({ data }) => { if (!controller.signal.aborted) setAlumnos(data); })
       .catch(() => { if (!controller.signal.aborted) setListError('No se pudo cargar el listado de alumnos.'); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [search, filterEstado, reload]);
+  }, [search, filterEstado, filterMonth, filterYear, filterInstructor, reload]);
 
   useEffect(() => {
     fetchInstructores();
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api.get('/alumnos/anios-inicio', { signal: controller.signal })
+      .then(({ data }) => { if (!controller.signal.aborted) setYears(data); })
+      .catch(() => { if (!controller.signal.aborted) setListError('No se pudieron cargar los años de inicio.'); });
+    return () => controller.abort();
+  }, [reload]);
 
   const openCreate = () => {
     setEditingAlumno(null);
@@ -207,23 +241,45 @@ const AlumnosList = () => {
       </div>
 
       {/* Filters */}
-      <div className="glass-card p-4 flex flex-col sm:flex-row gap-4">
-        <div className="relative flex-1">
-          <HiOutlineSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-dark-500" />
-          <input
-            type="text" placeholder="Buscar por nombre, RUT o correo..." value={search}
-            onChange={(e) => setSearch(e.target.value)} className="input-field pl-10"
-          />
+      <div className="glass-card p-4 students-filters">
+        <div>
+          <label htmlFor="alumnos-search" className="label-field">Buscar</label>
+          <div className="relative">
+            <HiOutlineSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-dark-500" aria-hidden="true" />
+            <input id="alumnos-search" type="search" placeholder="Nombre, RUT o correo" value={search}
+              onChange={(event) => setSearch(event.target.value)} className="input-field pl-10" />
+          </div>
         </div>
-        <div className="relative">
-          <HiOutlineFilter className="absolute left-3 top-1/2 -translate-y-1/2 text-dark-500" />
-          <select value={filterEstado} onChange={(e) => setFilterEstado(e.target.value)} className="select-field pl-10 pr-8">
-            <option value="">Todos los estados</option>
-            <option value="en_curso">En Curso</option>
-            <option value="finalizado">Finalizado</option>
-            <option value="abandonado">Abandonado</option>
+        <div>
+          <label htmlFor="alumnos-mes" className="label-field">Mes de inicio</label>
+          <select id="alumnos-mes" className="select-field" value={filterMonth} onChange={(event) => setFilterMonth(event.target.value)}>
+            <option value="">Todos los meses</option>
+            {months.map((month, index) => <option key={month} value={index + 1}>{month}</option>)}
           </select>
         </div>
+        <div>
+          <label htmlFor="alumnos-anio" className="label-field">Año de inicio</label>
+          <select id="alumnos-anio" className="select-field" value={filterYear} onChange={(event) => setFilterYear(event.target.value)}>
+            <option value="">Todos los años</option>
+            {availableYears.map((year) => <option key={year} value={year}>{year}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="alumnos-instructor" className="label-field">Instructor</label>
+          <select id="alumnos-instructor" className="select-field" value={filterInstructor} onChange={(event) => setFilterInstructor(event.target.value)}>
+            <option value="">Todos los instructores</option>
+            <option value="sin_asignar">Sin asignar</option>
+            {instructores.map(({ id, nombre }) => <option key={id} value={id}>{nombre}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="alumnos-estado" className="label-field">Estado</label>
+          <select id="alumnos-estado" value={filterEstado} onChange={(event) => setFilterEstado(event.target.value)} className="select-field">
+            <option value="">Todos los estados</option>
+            {Object.entries(courseStates).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </div>
+        <button type="button" className="btn-secondary" disabled={!hasFilters} onClick={clearFilters}>Limpiar filtros</button>
       </div>
 
       {notice && <p role="status" className="text-sm font-semibold text-primary-600">{notice}</p>}
@@ -236,7 +292,7 @@ const AlumnosList = () => {
       ) : sortedStudents.length === 0 ? (
         <div className="glass-card p-12 text-center">
           <p className="text-dark-400 text-lg">No se encontraron alumnos</p>
-          <p className="text-dark-500 text-sm mt-1">Crea un nuevo alumno para comenzar</p>
+          <p className="text-dark-500 text-sm mt-1">{hasFilters ? 'Prueba con otros filtros.' : 'Crea un nuevo alumno para comenzar.'}</p>
         </div>
       ) : (
         <div className="glass-card overflow-hidden">

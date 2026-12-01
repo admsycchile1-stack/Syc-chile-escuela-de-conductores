@@ -1,9 +1,10 @@
 const router = require('express').Router();
-const { getAll, getById, create, update, remove, uploadDocumentoAlumno, deleteDocumentoAlumno } = require('../controllers/alumnos.controller');
+const { getAll, getStartYears, getById, create, update, remove, uploadDocumentoAlumno, deleteDocumentoAlumno } = require('../controllers/alumnos.controller');
 const { uploadParticipanteFile } = require('../middleware/upload.middleware');
 const { download: downloadContract } = require('../controllers/contratos.controller');
 
 router.get('/', getAll);
+router.get('/anios-inicio', getStartYears);
 router.get('/:id', getById);
 router.post('/', create);
 router.put('/:id', update);

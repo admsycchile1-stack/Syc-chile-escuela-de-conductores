@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { HiOutlinePlus, HiOutlineX, HiOutlineTrash } from 'react-icons/hi';
+import StudentPicker from './StudentPicker';
 import { addDays, blockLabel, endTime, weekday } from './calendar';
 
 const sessionRow = (session, key) => ({
@@ -15,7 +16,6 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
   const [student, setStudent] = useState(String(booking.alumno_id || ''));
   const [instructor, setInstructor] = useState(String(booking.instructor_id || selectedInstructor));
   const [rows, setRows] = useState(() => [sessionRow(booking, 0)]);
-  const [search, setSearch] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -49,6 +49,10 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
 
   const submit = async (event) => {
     event.preventDefault();
+    if (!student) {
+      setError('Selecciona un alumno de los resultados.');
+      return;
+    }
     const sesiones = rows.map(({ fecha, inicio, bloques }) => ({ fecha, inicio, bloques: Number(bloques) }));
     if (sesiones.some(({ inicio, bloques }) => !endTime(inicio, bloques))) {
       setError('Cada clase debe terminar el mismo día y tener al menos un bloque.');
@@ -79,9 +83,6 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
     }
   };
 
-  const query = search.trim().toLocaleLowerCase('es-CL');
-  const students = options.alumnos.filter(({ id, nombre, rut }) =>
-    String(id) === student || nombre.toLocaleLowerCase('es-CL').includes(query) || rut?.toLowerCase().includes(query));
   const total = rows.reduce((sum, { bloques }) => sum + Number(bloques || 0), 0);
 
   return (
@@ -101,17 +102,10 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
         {error && <p className="agenda-error" role="alert">{error}</p>}
         <fieldset disabled={busy} className="agenda-form-fields">
           <div className="agenda-form-people">
-            <div>
-              <label className="label-field" htmlFor="agenda-student">Alumno</label>
-              {!moving && options.alumnos.length > 12 && (
-                <input className="input-field mb-2" type="search" value={search} onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Buscar por nombre o RUT" aria-label="Buscar alumno por nombre o RUT" />
-              )}
-              <select className="select-field" id="agenda-student" required value={student} disabled={moving} onChange={(event) => setStudent(event.target.value)}>
-                <option value="">Selecciona un alumno</option>
-                {students.map(({ id, nombre, rut }) => <option key={id} value={id}>{nombre}{rut ? ' (' + rut + ')' : ''}</option>)}
-              </select>
-            </div>
+            <StudentPicker students={options.alumnos} disabled={moving} value={student} onChange={(id) => {
+              setStudent(id);
+              setError('');
+            }} />
             <div>
               <label className="label-field" htmlFor="agenda-instructor">Instructor</label>
               <select className="select-field" id="agenda-instructor" required value={instructor} onChange={(event) => setInstructor(event.target.value)}>

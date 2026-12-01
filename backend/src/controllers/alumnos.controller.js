@@ -1,5 +1,5 @@
 const { Alumno, Instructor, Examen, Pago, Ingreso } = require('../models');
-const { Op } = require('sequelize');
+const { Op, col, fn, where: sqlWhere } = require('sequelize');
 const fs = require('fs');
 const path = require('path');
 
@@ -14,11 +14,21 @@ const deleteStoredFile = (fileUrl) => {
 
 const getAll = async (req, res) => {
   try {
-    const { estado, instructor_id, search } = req.query;
+    const { estado, instructor_id, search, mes, anio } = req.query;
     const where = {};
 
+    if (mes !== undefined && (typeof mes !== 'string' || !/^(0?[1-9]|1[0-2])$/.test(mes))) {
+      return res.status(400).json({ error: 'Selecciona un mes válido.' });
+    }
+    if (anio !== undefined && (typeof anio !== 'string' || !/^[1-9]\d{3}$/.test(anio))) {
+      return res.status(400).json({ error: 'Selecciona un año válido.' });
+    }
     if (estado) where.estado = estado;
-    if (instructor_id) where.instructor_id = instructor_id;
+    if (instructor_id) where.instructor_id = instructor_id === 'sin_asignar' ? null : instructor_id;
+    const dates = [];
+    if (mes) dates.push(sqlWhere(fn('MONTH', col('Alumno.fecha_inicio')), Number(mes)));
+    if (anio) dates.push(sqlWhere(fn('YEAR', col('Alumno.fecha_inicio')), Number(anio)));
+    if (dates.length) where[Op.and] = dates;
     if (search) {
       where[Op.or] = [
         { nombre: { [Op.like]: `%${search}%` } },
@@ -51,6 +61,23 @@ const getAll = async (req, res) => {
   } catch (error) {
     console.error('Error al obtener alumnos:', error);
     res.status(500).json({ error: 'Error al obtener alumnos' });
+  }
+};
+
+const getStartYears = async (req, res) => {
+  try {
+    const startYear = fn('YEAR', col('fecha_inicio'));
+    const rows = await Alumno.findAll({
+      attributes: [[startYear, 'anio']],
+      where: { fecha_inicio: { [Op.ne]: null } },
+      group: [startYear],
+      order: [[startYear, 'DESC']],
+      raw: true,
+    });
+    return res.json(rows.map(({ anio }) => Number(anio)));
+  } catch (error) {
+    console.error('Error al obtener años de inicio:', error);
+    return res.status(500).json({ error: 'No se pudieron cargar los años de inicio.' });
   }
 };
 
@@ -247,4 +274,4 @@ const deleteDocumentoAlumno = async (req, res) => {
   }
 };
 
-module.exports = { getAll, getById, create, update, remove, uploadDocumentoAlumno, deleteDocumentoAlumno };
+module.exports = { getAll, getStartYears, getById, create, update, remove, uploadDocumentoAlumno, deleteDocumentoAlumno };
