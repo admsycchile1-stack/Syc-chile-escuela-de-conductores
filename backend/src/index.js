@@ -43,7 +43,8 @@ const parseCorsOrigins = () => {
 const allowedOrigins = parseCorsOrigins();
 
 // Middleware
-app.use(cors({
+app.use(cors((req, callback) => callback(null, {
+  credentials: req.path === '/api/google-drive/authorize',
   origin(origin, callback) {
     if (!allowedOrigins || !origin || allowedOrigins.includes(origin)) {
       return callback(null, true);
@@ -51,7 +52,7 @@ app.use(cors({
 
     return callback(new Error('Origen no permitido por CORS'));
   },
-}));
+})));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -61,6 +62,7 @@ app.use('/uploads', express.static(path.join(__dirname, '../uploads'), { dotfile
 
 // Routes
 app.use('/api/auth', authRoutes);
+app.use('/api/google-drive', require('./routes/googleDrive.routes'));
 app.use('/api/alumnos', authMiddleware, alumnosRoutes);
 app.use('/api/instructores', authMiddleware, instructoresRoutes);
 app.use('/api/examenes', authMiddleware, examenesRoutes);

@@ -15,6 +15,7 @@ const ClasePracticaRealizacion = require('./ClasePracticaRealizacion');
 const BloqueoAgenda = require('./BloqueoAgenda');
 const ColacionAgenda = require('./ColacionAgenda');
 const ColacionInstructor = require('./ColacionInstructor');
+const googleDriveModels = require('./GoogleDrive');
 
 // Relaciones
 Instructor.hasMany(Alumno, { foreignKey: 'instructor_id', as: 'alumnos' });
@@ -41,6 +42,7 @@ ColacionAgenda.belongsTo(Instructor, { foreignKey: 'instructor_id', as: 'instruc
 ColacionInstructor.belongsTo(Instructor, { foreignKey: 'instructor_id', as: 'instructor', onDelete: 'CASCADE' });
 
 module.exports = {
+  ...googleDriveModels,
   sequelize,
   Usuario,
   Instructor,

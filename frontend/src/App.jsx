@@ -15,6 +15,7 @@ import Reportes from './pages/Finanzas/Reportes';
 import DocumentosList from './pages/Documentos/DocumentosList';
 import Estadisticas from './pages/Estadisticas/Estadisticas';
 import UsuariosList from './pages/Usuarios/UsuariosList';
+import GoogleDrive from './pages/Integraciones/GoogleDrive';
 
 const ProtectedRoute = ({ children }) => {
   const { usuario, loading } = useAuth();
@@ -63,6 +64,7 @@ const App = () => {
             <Route path="documentos" element={<DocumentosList />} />
             <Route path="estadisticas" element={<Estadisticas />} />
             <Route path="usuarios" element={<UsuariosList />} />
+            <Route path="integraciones/google-drive" element={<GoogleDrive />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

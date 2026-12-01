@@ -13,7 +13,7 @@ const fields = [
   { key: 'direccion', label: 'Dirección', max: 255 },
 ];
 
-const ContractDialog = ({ alumno, onClose }) => {
+const ContractDialog = ({ alumno, onClose, onGenerated }) => {
   const listId = useId();
   const [info, setInfo] = useState(() => ({
     nombre: alumno.nombre || '',
@@ -59,6 +59,7 @@ const ContractDialog = ({ alumno, onClose }) => {
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      onGenerated();
       onClose();
     } catch (failure) {
       try {

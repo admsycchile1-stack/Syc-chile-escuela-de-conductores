@@ -2,6 +2,7 @@ const { Alumno, Instructor, Examen, Pago, Ingreso } = require('../models');
 const { Op, col, fn, where: sqlWhere } = require('sequelize');
 const fs = require('fs');
 const path = require('path');
+const { syncAfterSave } = require('../services/googleDriveStudents');
 
 const deleteStoredFile = (fileUrl) => {
   if (!fileUrl) return;
@@ -178,6 +179,7 @@ const update = async (req, res) => {
     });
 
     res.json(result);
+    syncAfterSave(alumno.id);
   } catch (error) {
     console.error('Error al actualizar alumno:', error);
     res.status(500).json({ error: 'Error al actualizar alumno' });
@@ -241,6 +243,7 @@ const uploadDocumentoAlumno = async (req, res) => {
     }
 
     res.json({ message: 'Documento subido correctamente', url: fileUrl });
+    syncAfterSave(alumno.id);
   } catch (error) {
     console.error('Error al subir documento:', error);
     res.status(500).json({ error: 'Error al subir documento' });

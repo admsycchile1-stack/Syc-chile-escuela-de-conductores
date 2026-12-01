@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { sequelize, Pago, Ingreso, Alumno } = require('../models');
+const { syncAfterSave } = require('../services/googleDriveStudents');
 
 const storeReceipt = async (alumno, file) => {
   const folder = `${alumno.nombre} - ${alumno.rut}`.replace(/[\\/:*?"<>|]/g, '');
@@ -70,6 +71,7 @@ const create = async (req, res) => {
     });
 
     pendingFile = null;
+    if (pago.comprobante_url) syncAfterSave(alumno.id);
     return res.status(201).json(pago);
   } catch (error) {
     console.error('Error al crear pago:', error);
@@ -100,6 +102,7 @@ const attachReceipt = async (req, res) => {
 
     if (!result.pago) return res.status(result.status).json({ error: result.error });
     pendingFile = null;
+    syncAfterSave(result.pago.alumno_id);
     return res.json(result.pago);
   } catch (error) {
     console.error('Error al adjuntar comprobante:', error);

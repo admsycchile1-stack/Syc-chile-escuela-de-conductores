@@ -1,6 +1,7 @@
 const { Op } = require('sequelize');
 const { Alumno, Pago } = require('../models');
 const { createContract } = require('../utils/contrato');
+const { syncAfterSave } = require('../services/googleDriveStudents');
 
 const paymentMethods = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', via_online: 'Vía Online' };
 const fields = [
@@ -46,6 +47,7 @@ const download = async (req, res) => {
     }
 
     const document = await createContract({ ...values, fecha });
+    syncAfterSave(alumno.id, document);
     res.set('Cache-Control', 'no-store');
     return res.attachment('contrato-diurno-' + alumno.id + '-' + fecha + '.docx').send(document);
   } catch (error) {

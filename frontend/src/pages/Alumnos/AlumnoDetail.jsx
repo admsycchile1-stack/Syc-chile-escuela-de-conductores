@@ -7,6 +7,7 @@ import { formatDate, formatCurrency, formatNumberInput, parseNumberInput } from 
 import { buildFileUrl } from '../../utils/urls';
 import FileDrop from '../../components/common/FileDrop';
 import ContractDialog from './ContractDialog';
+import DriveStudentCard from './DriveStudentCard';
 import { paymentMethods, paymentMethodLabel } from './paymentMethods';
 import './alumnos.css';
 import {
@@ -31,6 +32,8 @@ const AlumnoDetail = () => {
   const [pagoError, setPagoError] = useState('');
   const [savingPayment, setSavingPayment] = useState(false);
   const [uploads, setUploads] = useState({});
+  const [driveRevision, setDriveRevision] = useState(0);
+  const refreshDrive = () => setDriveRevision((current) => current + 1);
 
   const alumnoId = alumno?.id;
   useEffect(() => {
@@ -119,6 +122,7 @@ const AlumnoDetail = () => {
       setPagoForm({ monto: '', fecha: '', metodo_pago: '' });
       setComprobanteFile(null);
       fetchAlumno();
+      refreshDrive();
     } catch (err) {
       setPagoError(err.response?.data?.error || 'Error al registrar pago');
     } finally {
@@ -145,6 +149,7 @@ const AlumnoDetail = () => {
       
       const { data } = await api.post(`/alumnos/${id}/documentos`, formData);
       setAlumno((current) => ({ ...current, [tipo + '_url']: data.url }));
+      refreshDrive();
       setUploads((current) => ({ ...current, [tipo]: {} }));
     } catch (err) {
       const error = err.response?.data?.error || 'No se pudo subir el documento.';
@@ -163,6 +168,7 @@ const AlumnoDetail = () => {
         pagos: current.pagos.map((pago) => pago.id === paymentId ? data : pago),
       }));
       setUploads((current) => ({ ...current, [paymentId]: { message: 'Comprobante adjuntado.' } }));
+      refreshDrive();
     } catch (err) {
       const error = err.response?.data?.error || 'No se pudo adjuntar el comprobante.';
       if (err.response?.status === 409) fetchAlumno();
@@ -258,6 +264,7 @@ const AlumnoDetail = () => {
           <h2 className="text-lg font-semibold text-dark-50 mb-4 flex items-center gap-2">
             <HiOutlineDocumentText className="text-amber-800" /> Documentos del Alumno
           </h2>
+          <DriveStudentCard key={alumno.id} id={alumno.id} revision={driveRevision} />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="bg-dark-900/50 p-4 rounded-xl border border-dark-700/30">
               <div className="flex items-center justify-between mb-2">
@@ -429,7 +436,7 @@ const AlumnoDetail = () => {
         )}
       </section>
 
-      {showContract && <ContractDialog alumno={alumno} onClose={() => setShowContract(false)} />}
+      {showContract && <ContractDialog alumno={alumno} onGenerated={refreshDrive} onClose={() => setShowContract(false)} />}
 
       {/* Payment Modal */}
       <Modal isOpen={showPagoModal} onClose={() => { if (!savingPayment) setShowPagoModal(false); }} title="Registrar Pago">

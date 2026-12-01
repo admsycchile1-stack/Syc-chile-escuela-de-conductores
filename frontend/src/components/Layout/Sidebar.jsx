@@ -5,7 +5,7 @@ import {
   HiOutlineAcademicCap, HiOutlineUsers, HiOutlineUserGroup, HiOutlineCurrencyDollar,
   HiOutlineDocumentText, HiOutlineChartBar, HiOutlineLogout, HiOutlineHome,
   HiOutlineCash, HiOutlineTrendingDown, HiOutlineTruck, HiOutlineX, HiOutlineChevronDoubleLeft,
-  HiOutlineChevronDoubleRight, HiOutlineCalendar,
+  HiOutlineChevronDoubleRight, HiOutlineCalendar, HiOutlineCloud,
 } from 'react-icons/hi';
 import Brand from './Brand';
 
@@ -26,6 +26,7 @@ export const navigation = [
   { label: 'Administración', items: [
     { path: '/estadisticas', label: 'Estadísticas', icon: HiOutlineChartBar },
     { path: '/usuarios', label: 'Usuarios', icon: HiOutlineUsers },
+    { path: '/integraciones/google-drive', label: 'Google Drive', icon: HiOutlineCloud },
   ] },
 ];
 
