@@ -86,3 +86,9 @@ No necesitas publicar el puerto del backend si usarás el proxy incluido en Ngin
 Después de una sincronización exitosa, los nuevos adjuntos de ese alumno se guardan exclusivamente en Drive y la aplicación los descarga desde allí. Si una subida a Drive falla, la ficha informa el error para reintentar. Los archivos históricos que se copiaron se conservan en la VPS y cada alumno se habilita desde su ficha.
 
 El token de Google se guarda cifrado con una clave derivada de `JWT_SECRET`. Si cambias ese secreto o caduca el acceso de Google, vuelve a autorizar la cuenta desde el panel.
+
+## Matrícula en Moodle
+
+Configura `MOODLE_URL=https://aulasycchile.cl` y `MOODLE_TOKEN` en el entorno de Compose en Dokploy. El servicio web REST del token debe incluir `core_user_get_users_by_field`, `core_user_create_users` y `enrol_manual_enrol_users`. Habilita la matrícula manual en el curso 131. El sistema usa el rol 5 por defecto. Si el rol Estudiante tiene otro ID, define `MOODLE_STUDENT_ROLE_ID`.
+
+Los alumnos nuevos se matriculan al guardarlos. La ficha permite matricular a alumnos existentes y reintentar. Para dar de alta una cuenta, completa el correo, los nombres y el apellido paterno. Moodle conserva la clave de las cuentas existentes y aplica su política de contraseñas a las claves nuevas.

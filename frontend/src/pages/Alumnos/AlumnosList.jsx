@@ -1,17 +1,15 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../api/axios';
-import Modal from '../../components/common/Modal';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
-import { paymentMethods } from './paymentMethods';
+import StudentFormDialog, { courseStates } from './StudentFormDialog';
 import './alumnos.css';
-import { formatDate, formatCurrency, formatRut, formatNumberInput, parseNumberInput } from '../../utils/formatters';
+import { formatDate, formatCurrency } from '../../utils/formatters';
 import {
   HiOutlinePlus, HiOutlineSearch, HiOutlinePencil, HiOutlineTrash,
   HiOutlineEye, HiOutlineSwitchVertical, HiOutlineArrowUp, HiOutlineArrowDown, HiOutlineChevronRight,
 } from 'react-icons/hi';
 
-const courseStates = { en_curso: 'En curso', finalizado: 'Finalizado', abandonado: 'Abandonado' };
 const months = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto',
   'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
@@ -73,11 +71,6 @@ const AlumnosList = () => {
   const [showModal, setShowModal] = useState(false);
   const [editingAlumno, setEditingAlumno] = useState(null);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
-  const [form, setForm] = useState({
-    nombre: '', rut: '', email: '', edad: '', direccion: '', telefono: '', fecha_inicio: '',
-    fecha_termino: '', instructor_id: '', medio_pago: '', valor_curso: '', estado: 'en_curso',
-  });
-  const [error, setError] = useState('');
 
   const refreshAlumnos = () => setReload((current) => current + 1);
   const hasFilters = Boolean(search || filterEstado || filterMonth || filterYear || filterInstructor);
@@ -166,56 +159,21 @@ const AlumnosList = () => {
 
   const openCreate = () => {
     setEditingAlumno(null);
-    setForm({
-      nombre: '', rut: '', email: '', edad: '', direccion: '', telefono: '', fecha_inicio: '',
-      fecha_termino: '', instructor_id: '', medio_pago: '', valor_curso: '', estado: 'en_curso',
-    });
-    setError('');
     setShowModal(true);
   };
 
   const openEdit = (alumno) => {
     setEditingAlumno(alumno);
-    setForm({
-      nombre: alumno.nombre || '',
-      rut: alumno.rut ? formatRut(alumno.rut) : '',
-      email: alumno.email || '',
-      edad: alumno.edad ?? '',
-      direccion: alumno.direccion || '',
-      telefono: alumno.telefono || '',
-      fecha_inicio: alumno.fecha_inicio || '',
-      fecha_termino: alumno.fecha_termino || '',
-      instructor_id: alumno.instructor_id || '',
-      medio_pago: alumno.medio_pago || '',
-      valor_curso: alumno.valor_curso ? formatNumberInput(alumno.valor_curso) : '',
-      estado: alumno.estado || 'en_curso',
-    });
-    setError('');
     setShowModal(true);
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
-    try {
-      const data = { ...form };
-      if (!data.instructor_id) data.instructor_id = null;
-      if (!data.valor_curso) {
-        delete data.valor_curso;
-      } else {
-        data.valor_curso = parseNumberInput(data.valor_curso);
-      }
-
-      if (editingAlumno) {
-        await api.put(`/alumnos/${editingAlumno.id}`, data);
-      } else {
-        await api.post('/alumnos', data);
-      }
-      setShowModal(false);
-      refreshAlumnos();
-    } catch (err) {
-      setError(err.response?.data?.error || 'Error al guardar');
+  const handleSaved = ({ moodle }) => {
+    setShowModal(false);
+    if (moodle?.configured) {
+      setNotice(moodle.enrolled ? 'Alumno creado y matriculado en Moodle.'
+        : 'Alumno creado. Matrícula en Moodle pendiente. ' + moodle.error);
     }
+    refreshAlumnos();
   };
 
   const handleDelete = async () => {
@@ -369,97 +327,8 @@ const AlumnosList = () => {
         </div>
       )}
 
-      {/* Create/Edit Modal */}
-      <Modal isOpen={showModal} onClose={() => setShowModal(false)}
-        title={editingAlumno ? 'Editar Alumno' : 'Nuevo Alumno'} size="lg">
-        {error && (
-          <div className="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-800 text-sm">
-            {error}
-          </div>
-        )}
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="label-field">Nombre Completo *</label>
-              <input type="text" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })}
-                className="input-field" required />
-            </div>
-            <div>
-              <label className="label-field">RUT *</label>
-              <input type="text" value={form.rut} onChange={(e) => setForm({ ...form, rut: formatRut(e.target.value) })}
-                className="input-field" placeholder="12.345.678-9" required />
-            </div>
-            <div>
-              <label className="label-field">Correo Electrónico</label>
-              <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })}
-                className="input-field" placeholder="alumno@correo.com" />
-            </div>
-            <div>
-              <label className="label-field">Edad</label>
-              <input type="number" value={form.edad} onChange={(e) => setForm({ ...form, edad: e.target.value })}
-                className="input-field" min="0" max="120" placeholder="18" />
-            </div>
-            <div>
-              <label className="label-field">Dirección</label>
-              <input type="text" value={form.direccion} onChange={(e) => setForm({ ...form, direccion: e.target.value })}
-                className="input-field" />
-            </div>
-            <div>
-              <label className="label-field">Teléfono</label>
-              <input type="text" value={form.telefono} onChange={(e) => setForm({ ...form, telefono: e.target.value })}
-                className="input-field" />
-            </div>
-            <div>
-              <label className="label-field">Fecha de Inicio</label>
-              <input type="date" value={form.fecha_inicio} onChange={(e) => setForm({ ...form, fecha_inicio: e.target.value })}
-                className="input-field" />
-            </div>
-            <div>
-              <label className="label-field">Fecha de Término</label>
-              <input type="date" value={form.fecha_termino} onChange={(e) => setForm({ ...form, fecha_termino: e.target.value })}
-                className="input-field" />
-            </div>
-            <div>
-              <label className="label-field">Instructor</label>
-              <select value={form.instructor_id} onChange={(e) => setForm({ ...form, instructor_id: e.target.value })}
-                className="select-field">
-                <option value="">Sin asignar</option>
-                {instructores.map((i) => (
-                  <option key={i.id} value={i.id}>{i.nombre}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="label-field" htmlFor="student-payment-method">Medio de Pago</label>
-              <select id="student-payment-method" value={form.medio_pago} onChange={(e) => setForm({ ...form, medio_pago: e.target.value })}
-                className="select-field">
-                <option value="">Seleccionar</option>
-                {paymentMethods.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="label-field">Valor del Curso</label>
-              <input type="text" value={form.valor_curso} onChange={(e) => setForm({ ...form, valor_curso: formatNumberInput(e.target.value) })}
-                className="input-field" placeholder="120.000" />
-            </div>
-            <div>
-              <label className="label-field">Estado</label>
-              <select value={form.estado} onChange={(e) => setForm({ ...form, estado: e.target.value })}
-                className="select-field">
-                <option value="en_curso">En Curso</option>
-                <option value="finalizado">Finalizado</option>
-                <option value="abandonado">Abandonado</option>
-              </select>
-            </div>
-          </div>
-          <div className="flex gap-3 pt-4 border-t border-dark-700/50">
-            <button type="button" onClick={() => setShowModal(false)} className="btn-secondary flex-1">Cancelar</button>
-            <button type="submit" className="btn-primary flex-1">
-              {editingAlumno ? 'Guardar Cambios' : 'Crear Alumno'}
-            </button>
-          </div>
-        </form>
-      </Modal>
+      {showModal && <StudentFormDialog student={editingAlumno} instructors={instructores}
+        onClose={() => setShowModal(false)} onSaved={handleSaved} />}
 
       <ConfirmDialog isOpen={!!deleteConfirm} onClose={() => setDeleteConfirm(null)} onConfirm={handleDelete}
         title="Eliminar Alumno" message={`¿Está seguro de eliminar a ${deleteConfirm?.nombre}? Se eliminarán también sus exámenes, pagos e ingresos asociados.`} />

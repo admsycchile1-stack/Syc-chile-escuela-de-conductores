@@ -48,6 +48,21 @@
 .students-receipt:hover { text-decoration: underline; }
 .students-receipt svg { flex-shrink: 0; }
 .student-upload-error { margin-top: 5px; color: #8b2727; font-size: .8rem; }
+.student-profile-fields > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+  align-items: start;
+  gap: 4px 14px;
+  padding-block: 9px;
+  font-size: .875rem;
+  border-bottom: 1px solid #edf0eb;
+}
+.student-profile-fields > div:last-child { border-bottom: 0; }
+.student-profile-fields dt { color: #51645b; }
+.student-profile-fields dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 420px) {
+  .student-profile-fields > div { grid-template-columns: 1fr; }
+}
 .student-payments:target { scroll-margin-top: 16px; }
 .student-payments .file-drop { min-width: 150px; }
 .student-payments th, .student-payments .table-cell:first-child { white-space: nowrap; }

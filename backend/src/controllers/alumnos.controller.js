@@ -1,6 +1,43 @@
-const { sequelize, Alumno, Instructor, Examen, Pago, Ingreso } = require('../models');
+const { sequelize, Alumno, AlumnoNombre, Instructor, Examen, Pago, Ingreso } = require('../models');
 const { Op, col, fn, where: sqlWhere } = require('sequelize');
 const { syncAfterSave, saveStudentFile, discardStudentFile } = require('../services/googleDriveStudents');
+const { moodleConfig, enrollStudent } = require('../services/moodleEnrollment');
+
+const nameFields = ['nombres', 'apellido_paterno', 'apellido_materno'];
+const profileIncludes = [
+  { model: Instructor, as: 'instructor', attributes: ['id', 'nombre'] },
+  { model: AlumnoNombre, as: 'nombre_detalle', attributes: nameFields },
+];
+const profileFields = [
+  'nombre', 'rut', 'email', 'edad', 'direccion', 'telefono', 'fecha_inicio', 'fecha_termino',
+  'instructor_id', 'medio_pago', 'valor_curso', 'estado',
+];
+const badStudentData = (message) => Object.assign(new Error(message), { status: 400 });
+
+function studentProfile(body, currentName) {
+  const data = Object.fromEntries(profileFields.filter((field) => Object.hasOwn(body, field))
+    .map((field) => [field, body[field] === '' ? null : body[field]]));
+  if (!nameFields.some((field) => Object.hasOwn(body, field))) return { data };
+
+  const name = Object.fromEntries(nameFields.map((field) => {
+    const value = Object.hasOwn(body, field) ? body[field] : currentName?.[field];
+    if (value != null && typeof value !== 'string') throw badStudentData('Ingresa nombres y apellidos válidos.');
+    return [field, value?.trim().replace(/\s+/g, ' ') || null];
+  }));
+  if (!name.nombres) throw badStudentData('Ingresa los nombres del alumno.');
+  data.nombre = nameFields.map((field) => name[field]).filter(Boolean).join(' ');
+  if (data.nombre.length > 150) throw badStudentData('El nombre completo admite hasta 150 caracteres.');
+  return { data, name };
+}
+
+function profileError(error, res, fallback) {
+  if (error.status === 400) return res.status(400).json({ error: error.message });
+  if (error.name === 'SequelizeUniqueConstraintError' && error.errors?.some(({ path }) => path === 'rut')) {
+    return res.status(400).json({ error: 'Ya existe un alumno con ese RUT' });
+  }
+  console.error(fallback, error);
+  return res.status(500).json({ error: fallback });
+}
 
 const getAll = async (req, res) => {
   try {
@@ -30,7 +67,7 @@ const getAll = async (req, res) => {
     const alumnos = await Alumno.findAll({
       where,
       include: [
-        { model: Instructor, as: 'instructor', attributes: ['id', 'nombre'] },
+        ...profileIncludes,
         { model: Pago, as: 'pagos', attributes: ['id', 'comprobante_url'], required: false },
       ],
       order: [['created_at', 'DESC']],
@@ -75,7 +112,7 @@ const getById = async (req, res) => {
   try {
     const alumno = await Alumno.findByPk(req.params.id, {
       include: [
-        { model: Instructor, as: 'instructor', attributes: ['id', 'nombre'] },
+        ...profileIncludes,
         { model: Examen, as: 'examenes' },
         {
           model: Pago,
@@ -105,7 +142,8 @@ const getById = async (req, res) => {
 
 const create = async (req, res) => {
   try {
-    const { nombre, rut } = req.body;
+    const { data, name } = studentProfile(req.body);
+    const { nombre, rut } = data;
 
     if (!nombre || !rut) {
       return res.status(400).json({ error: 'Nombre y RUT son obligatorios' });
@@ -116,66 +154,50 @@ const create = async (req, res) => {
       return res.status(400).json({ error: 'Ya existe un alumno con ese RUT' });
     }
 
-    const data = { ...req.body };
-    delete data.cedula_url;
-    delete data.contrato_url;
-    for (const key in data) {
-      if (data[key] === '') {
-        data[key] = null;
-      }
-    }
-
-    const alumno = await Alumno.create(data);
-
-    // Create exam record for this student
-    await Examen.create({ alumno_id: alumno.id });
-
-    const result = await Alumno.findByPk(alumno.id, {
-      include: [{ model: Instructor, as: 'instructor', attributes: ['id', 'nombre'] }],
+    const id = await sequelize.transaction(async (transaction) => {
+      const alumno = await Alumno.create(data, { transaction });
+      if (name) await AlumnoNombre.create({ alumno_id: alumno.id, ...name }, { transaction });
+      await Examen.create({ alumno_id: alumno.id }, { transaction });
+      return alumno.id;
     });
 
-    res.status(201).json(result);
+    const result = await Alumno.findByPk(id, { include: profileIncludes });
+    const moodle = moodleConfig() ? await enrollStudent(id).catch(() => ({
+      configured: true, enrolled: false, error: 'No se pudo completar la matrícula. Vuelve a intentar desde la ficha.',
+    })) : undefined;
+    res.status(201).json({ ...result.toJSON(), moodle });
   } catch (error) {
-    console.error('Error al crear alumno:', error);
-    res.status(500).json({ error: 'Error al crear alumno' });
+    return profileError(error, res, 'Error al crear alumno');
   }
 };
 
 const update = async (req, res) => {
   try {
-    const alumno = await Alumno.findByPk(req.params.id);
-    if (!alumno) {
-      return res.status(404).json({ error: 'Alumno no encontrado' });
-    }
-
-    // Check RUT uniqueness if changing
-    if (req.body.rut && req.body.rut !== alumno.rut) {
-      const existing = await Alumno.findOne({ where: { rut: req.body.rut } });
-      if (existing) {
-        return res.status(400).json({ error: 'Ya existe un alumno con ese RUT' });
+    const id = await sequelize.transaction(async (transaction) => {
+      const alumno = await Alumno.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!alumno) return null;
+      const currentName = await AlumnoNombre.findByPk(alumno.id, { transaction });
+      const { data, name } = studentProfile(req.body, currentName);
+      if (data.rut && data.rut !== alumno.rut) {
+        const existing = await Alumno.findOne({ where: { rut: data.rut, id: { [Op.ne]: alumno.id } }, transaction });
+        if (existing) throw badStudentData('Ya existe un alumno con ese RUT');
       }
-    }
-
-    const data = { ...req.body };
-    delete data.cedula_url;
-    delete data.contrato_url;
-    for (const key in data) {
-      if (data[key] === '') {
-        data[key] = null;
+      const legacyRename = !name && currentName && Object.hasOwn(data, 'nombre') && data.nombre !== alumno.nombre;
+      await alumno.update(data, { transaction });
+      if (name) {
+        await AlumnoNombre.upsert({ alumno_id: alumno.id, ...name }, { transaction });
+      } else if (legacyRename) {
+        await currentName.destroy({ transaction });
       }
-    }
-
-    await alumno.update(data);
-
-    const result = await Alumno.findByPk(alumno.id, {
-      include: [{ model: Instructor, as: 'instructor', attributes: ['id', 'nombre'] }],
+      return alumno.id;
     });
+    if (!id) return res.status(404).json({ error: 'Alumno no encontrado' });
 
+    const result = await Alumno.findByPk(id, { include: profileIncludes });
     res.json(result);
-    syncAfterSave(alumno.id);
+    syncAfterSave(id);
   } catch (error) {
-    console.error('Error al actualizar alumno:', error);
-    res.status(500).json({ error: 'Error al actualizar alumno' });
+    return profileError(error, res, 'Error al actualizar alumno');
   }
 };
 

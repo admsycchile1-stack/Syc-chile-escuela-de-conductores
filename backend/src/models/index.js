@@ -2,6 +2,8 @@ const sequelize = require('../config/database');
 const Usuario = require('./Usuario');
 const Instructor = require('./Instructor');
 const Alumno = require('./Alumno');
+const AlumnoNombre = require('./AlumnoNombre');
+const MatriculaMoodle = require('./MatriculaMoodle');
 const Examen = require('./Examen');
 const Pago = require('./Pago');
 const Ingreso = require('./Ingreso');
@@ -20,6 +22,8 @@ const googleDriveModels = require('./GoogleDrive');
 // Relaciones
 Instructor.hasMany(Alumno, { foreignKey: 'instructor_id', as: 'alumnos' });
 Alumno.belongsTo(Instructor, { foreignKey: 'instructor_id', as: 'instructor' });
+Alumno.hasOne(AlumnoNombre, { foreignKey: 'alumno_id', as: 'nombre_detalle', onDelete: 'CASCADE' });
+Alumno.hasOne(MatriculaMoodle, { foreignKey: 'alumno_id', as: 'matricula_moodle', onDelete: 'CASCADE' });
 
 Alumno.hasOne(Examen, { foreignKey: 'alumno_id', as: 'examenes' });
 Examen.belongsTo(Alumno, { foreignKey: 'alumno_id', as: 'alumno' });
@@ -47,6 +51,8 @@ module.exports = {
   Usuario,
   Instructor,
   Alumno,
+  AlumnoNombre,
+  MatriculaMoodle,
   Examen,
   Pago,
   Ingreso,

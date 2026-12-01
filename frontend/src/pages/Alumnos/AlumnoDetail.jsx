@@ -8,14 +8,27 @@ import FileDrop from '../../components/common/FileDrop';
 import ContractDialog from './ContractDialog';
 import DriveStudentCard from './DriveStudentCard';
 import StudentFileLink from './StudentFileLink';
+import StudentFormDialog from './StudentFormDialog';
+import MoodleEnrollmentCard from './MoodleEnrollmentCard';
 import { paymentMethods, paymentMethodLabel } from './paymentMethods';
 import './alumnos.css';
 import {
-  HiOutlineArrowLeft, HiOutlineUser, HiOutlinePhone, HiOutlineLocationMarker,
+  HiOutlineArrowLeft, HiOutlineUser, HiOutlineAcademicCap, HiOutlinePencil,
   HiOutlineCalendar, HiOutlineCash, HiOutlineClipboardCheck, HiOutlinePlus,
   HiOutlineTrash, HiOutlineCheckCircle, HiOutlineXCircle,
-  HiOutlineDocumentText, HiOutlineIdentification, HiOutlineMail,
+  HiOutlineDocumentText, HiOutlineIdentification,
 } from 'react-icons/hi';
+
+const ProfileFields = ({ fields }) => (
+  <dl className="student-profile-fields">
+    {fields.map(([label, value]) => (
+      <div key={label}>
+        <dt>{label}</dt>
+        <dd>{value == null || value === '' ? <span className="text-dark-400">Sin registrar</span> : value}</dd>
+      </div>
+    ))}
+  </dl>
+);
 
 const AlumnoDetail = () => {
   const { id } = useParams();
@@ -27,6 +40,8 @@ const AlumnoDetail = () => {
   const [loading, setLoading] = useState(true);
   const [showPagoModal, setShowPagoModal] = useState(false);
   const [showContract, setShowContract] = useState(false);
+  const [editingStudentId, setEditingStudentId] = useState(null);
+  const [savedStudentId, setSavedStudentId] = useState(null);
   const [pagoForm, setPagoForm] = useState({ monto: '', fecha: '', metodo_pago: '' });
   const [comprobanteFile, setComprobanteFile] = useState(null);
   const [pagoError, setPagoError] = useState('');
@@ -58,6 +73,20 @@ const AlumnoDetail = () => {
     } catch (err) {
       console.error('Error:', err);
     }
+  };
+
+  const handleProfileSaved = (updated) => {
+    setAlumno((current) => {
+      if (current?.id !== updated.id) return current;
+      return {
+        ...current,
+        ...updated,
+        saldo_pendiente: updated.valor_curso == null ? null : Number(updated.valor_curso) - Number(current.total_pagado || 0),
+      };
+    });
+    setEditingStudentId(null);
+    setSavedStudentId(updated.id);
+    refreshDrive();
   };
 
   useEffect(() => {
@@ -216,49 +245,69 @@ const AlumnoDetail = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center gap-4">
-        <button onClick={() => navigate('/alumnos')}
-          className="p-2 rounded-xl text-dark-400 hover:text-dark-50 hover:bg-dark-800 transition-all">
-          <HiOutlineArrowLeft className="text-xl" />
-        </button>
-        <div className="flex-1">
-          <h1 className="page-title">{alumno.nombre}</h1>
-          <p className="text-dark-400 font-mono mt-1">{alumno.rut}</p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <button type="button" onClick={() => navigate('/alumnos')} aria-label="Volver a Alumnos"
+            className="p-2 rounded-xl text-dark-400 hover:text-dark-50 hover:bg-dark-800 transition-all">
+            <HiOutlineArrowLeft className="text-xl" aria-hidden="true" />
+          </button>
+          <div className="min-w-0">
+            <h1 className="page-title break-words">{alumno.nombre}</h1>
+            <p className="text-dark-400 font-mono mt-1">RUT {alumno.rut}</p>
+          </div>
         </div>
-        <StatusBadge status={alumno.estado} />
-        <Link to={'/agenda?alumno=' + alumno.id} className="btn-secondary inline-flex items-center gap-2">
-          <HiOutlineCalendar aria-hidden="true" /> Agendar clases
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link to={'/agenda?alumno=' + alumno.id} className="btn-secondary inline-flex items-center gap-2">
+            <HiOutlineCalendar aria-hidden="true" /> Agendar clases
+          </Link>
+          <button type="button" className="btn-primary inline-flex items-center gap-2" onClick={() => {
+            setSavedStudentId(null);
+            setEditingStudentId(id);
+          }}>
+            <HiOutlinePencil aria-hidden="true" /> Editar alumno
+          </button>
+        </div>
       </div>
+      {savedStudentId === alumno.id && <p className="text-emerald-800 text-sm" role="status">Datos del alumno guardados.</p>}
+      {editingStudentId === id && String(alumno.id) === id && (
+        <StudentFormDialog key={id} student={alumno} onClose={() => setEditingStudentId(null)} onSaved={handleProfileSaved} />
+      )}
 
       {/* Info Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Personal Info */}
-        <div className="glass-card p-6">
-          <h2 className="text-lg font-semibold text-dark-50 mb-4 flex items-center gap-2">
-            <HiOutlineUser className="text-primary-400" /> Información Personal
+        <section className="glass-card p-6 min-w-0">
+          <h2 className="text-lg font-semibold text-dark-50 mb-3 flex items-center gap-2">
+            <HiOutlineUser className="text-primary-400" aria-hidden="true" /> Datos personales
           </h2>
-          <div className="space-y-3">
-            {[
-              { icon: HiOutlineMail, label: 'Correo', value: alumno.email },
-              { icon: HiOutlineUser, label: 'Edad', value: alumno.edad },
-              { icon: HiOutlineLocationMarker, label: 'Dirección', value: alumno.direccion },
-              { icon: HiOutlinePhone, label: 'Teléfono', value: alumno.telefono },
-              { icon: HiOutlineCalendar, label: 'Fecha Inicio', value: formatDate(alumno.fecha_inicio) },
-              { icon: HiOutlineCalendar, label: 'Fecha Término', value: formatDate(alumno.fecha_termino) },
-              { icon: HiOutlineUser, label: 'Instructor', value: alumno.instructor?.nombre },
-              { icon: HiOutlineCash, label: 'Medio de Pago', value: paymentMethodLabel(alumno.medio_pago) },
-              { icon: HiOutlineCash, label: 'Valor del Curso', value: alumno.valor_curso ? formatCurrency(alumno.valor_curso) : null },
-            ].map(({ icon: Icon, label, value }) => (
-              <div key={label} className="flex items-center gap-3 py-2 border-b border-dark-700/30 last:border-0">
-                <Icon className="text-dark-500 text-lg flex-shrink-0" />
-                <span className="text-dark-400 text-sm w-32">{label}</span>
-                <span className="text-dark-200 text-sm">{value || '-'}</span>
-              </div>
-            ))}
-          </div>
-        </div>
+          {!alumno.nombre_detalle && <p className="text-dark-400 text-sm mb-2">Nombres y apellidos por separar.</p>}
+          <ProfileFields fields={[
+            ...(alumno.nombre_detalle ? [
+              ['Nombres', alumno.nombre_detalle.nombres],
+              ['Apellido paterno', alumno.nombre_detalle.apellido_paterno],
+              ['Apellido materno', alumno.nombre_detalle.apellido_materno],
+            ] : []),
+            ['Correo electrónico', alumno.email || null],
+            ['Teléfono', alumno.telefono || null],
+            ['Dirección', alumno.direccion || null],
+            ['Edad', alumno.edad],
+          ]} />
+        </section>
+        <section className="glass-card p-6 min-w-0">
+          <h2 className="text-lg font-semibold text-dark-50 mb-3 flex items-center gap-2">
+            <HiOutlineAcademicCap className="text-primary-400" aria-hidden="true" /> Datos del curso
+          </h2>
+          <ProfileFields fields={[
+            ['Estado del curso', <StatusBadge status={alumno.estado} />],
+            ['Instructor', alumno.instructor?.nombre || 'Sin asignar'],
+            ['Fecha de inicio', alumno.fecha_inicio && formatDate(alumno.fecha_inicio)],
+            ['Fecha de término', alumno.fecha_termino && formatDate(alumno.fecha_termino)],
+            ['Medio de pago', alumno.medio_pago ? paymentMethodLabel(alumno.medio_pago) : null],
+            ['Valor del curso', alumno.valor_curso == null ? null : formatCurrency(alumno.valor_curso)],
+          ]} />
+        </section>
 
+        <MoodleEnrollmentCard key={alumno.id} id={alumno.id} rut={alumno.rut} />
         {/* Documents Section */}
         <div className="glass-card p-6 lg:col-span-2">
           <h2 className="text-lg font-semibold text-dark-50 mb-4 flex items-center gap-2">
