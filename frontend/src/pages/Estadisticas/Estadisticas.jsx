@@ -24,7 +24,7 @@ const ESTADO_LABELS = {
   abandonado: 'Abandonado',
 };
 
-const SeccionTabla = ({ title, emptyText, rows, colorClass = 'text-white', columns }) => (
+const SeccionTabla = ({ title, emptyText, rows, colorClass = 'text-dark-50', columns }) => (
   <div className="glass-card p-6">
     <div className="flex items-center justify-between gap-3 mb-4">
       <h2 className={`text-lg font-semibold ${colorClass}`}>{title}</h2>
@@ -116,7 +116,7 @@ const Estadisticas = () => {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <h1 className="page-title">Estadísticas</h1>
@@ -157,34 +157,34 @@ const Estadisticas = () => {
                 <HiOutlineAcademicCap className="text-3xl text-primary-400" />
                 <span className="text-dark-500 text-xs uppercase tracking-wider">Matrículas</span>
               </div>
-              <p className="text-3xl font-bold text-white">{totalMatriculados}</p>
+              <p className="text-3xl font-bold text-dark-50">{totalMatriculados}</p>
               <p className="text-dark-400 text-sm mt-2">Alumnos matriculados en {yearLabel}</p>
             </div>
 
             <div className="glass-card p-6">
               <div className="flex items-center justify-between mb-3">
-                <HiOutlineClipboardCheck className="text-3xl text-emerald-400" />
+                <HiOutlineClipboardCheck className="text-3xl text-emerald-800" />
                 <span className="text-dark-500 text-xs uppercase tracking-wider">Teórico</span>
               </div>
-              <p className="text-3xl font-bold text-emerald-400">{examenes?.aprobadosTeorico?.total || 0}</p>
+              <p className="text-3xl font-bold text-emerald-800">{examenes?.aprobadosTeorico?.total || 0}</p>
               <p className="text-dark-400 text-sm mt-2">Aprobados examen teórico</p>
             </div>
 
             <div className="glass-card p-6">
               <div className="flex items-center justify-between mb-3">
-                <HiOutlineClipboardCheck className="text-3xl text-blue-400" />
+                <HiOutlineClipboardCheck className="text-3xl text-blue-800" />
                 <span className="text-dark-500 text-xs uppercase tracking-wider">Práctico</span>
               </div>
-              <p className="text-3xl font-bold text-blue-400">{examenes?.aprobadosPractico?.total || 0}</p>
+              <p className="text-3xl font-bold text-blue-800">{examenes?.aprobadosPractico?.total || 0}</p>
               <p className="text-dark-400 text-sm mt-2">Aprobados examen práctico</p>
             </div>
 
             <div className="glass-card p-6">
               <div className="flex items-center justify-between mb-3">
-                <HiOutlineDocumentSearch className="text-3xl text-amber-400" />
+                <HiOutlineDocumentSearch className="text-3xl text-amber-800" />
                 <span className="text-dark-500 text-xs uppercase tracking-wider">Pendientes</span>
               </div>
-              <p className="text-3xl font-bold text-amber-400">{examenes?.pendientes?.total || 0}</p>
+              <p className="text-3xl font-bold text-amber-800">{examenes?.pendientes?.total || 0}</p>
               <p className="text-dark-400 text-sm mt-2">Con examen pendiente</p>
             </div>
           </div>
@@ -192,32 +192,32 @@ const Estadisticas = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="glass-card p-6">
               <p className="text-dark-400 text-sm mb-2">Alumnos en curso</p>
-              <p className="text-3xl font-bold text-amber-400">{examenes?.estados?.enCurso?.total || 0}</p>
+              <p className="text-3xl font-bold text-amber-800">{examenes?.estados?.enCurso?.total || 0}</p>
             </div>
             <div className="glass-card p-6">
               <p className="text-dark-400 text-sm mb-2">Alumnos finalizados</p>
-              <p className="text-3xl font-bold text-emerald-400">{examenes?.estados?.finalizados?.total || 0}</p>
+              <p className="text-3xl font-bold text-emerald-800">{examenes?.estados?.finalizados?.total || 0}</p>
             </div>
             <div className="glass-card p-6">
               <p className="text-dark-400 text-sm mb-2">Alumnos abandonados</p>
-              <p className="text-3xl font-bold text-red-400">{examenes?.estados?.abandonados?.total || 0}</p>
+              <p className="text-3xl font-bold text-red-800">{examenes?.estados?.abandonados?.total || 0}</p>
             </div>
           </div>
 
           <div className="glass-card p-6">
-            <h2 className="text-lg font-semibold text-white mb-4">Alumnos por mes</h2>
+            <h2 className="text-lg font-semibold text-dark-50 mb-4">Alumnos por mes</h2>
             <ResponsiveContainer width="100%" height={360}>
               <BarChart data={alumnosPorMes}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-                <XAxis dataKey="nombre" stroke="#64748b" tick={{ fontSize: 12 }} />
-                <YAxis stroke="#64748b" tick={{ fontSize: 12 }} allowDecimals={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#d8dfd3" />
+                <XAxis dataKey="nombre" stroke="#53645a" tick={{ fontSize: 12 }} />
+                <YAxis stroke="#53645a" tick={{ fontSize: 12 }} allowDecimals={false} />
                 <Tooltip content={chartTooltip} />
                 <Bar
                   dataKey="total"
                   name="Matriculados"
-                  fill="#6366f1"
+                  fill="#367357"
                   radius={[6, 6, 0, 0]}
-                  background={{ fill: '#1e293b', radius: [6, 6, 0, 0] }}
+                  background={{ fill: '#eef2e9', radius: [6, 6, 0, 0] }}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -228,7 +228,7 @@ const Estadisticas = () => {
               title="Alumnos aprobados examen teórico"
               emptyText="No hay alumnos aprobados en el examen teórico para este filtro."
               rows={examenes?.aprobadosTeorico?.alumnos || []}
-              colorClass="text-emerald-400"
+              colorClass="text-emerald-800"
               columns={[
                 { key: 'nombre', label: 'Alumno' },
                 { key: 'rut', label: 'RUT' },
@@ -244,7 +244,7 @@ const Estadisticas = () => {
               title="Alumnos aprobados examen práctico"
               emptyText="No hay alumnos aprobados en el examen práctico para este filtro."
               rows={examenes?.aprobadosPractico?.alumnos || []}
-              colorClass="text-blue-400"
+              colorClass="text-blue-800"
               columns={[
                 { key: 'nombre', label: 'Alumno' },
                 { key: 'rut', label: 'RUT' },
@@ -259,7 +259,7 @@ const Estadisticas = () => {
 
           <div className="glass-card p-6">
             <div className="flex items-center justify-between gap-3 mb-4">
-              <h2 className="text-lg font-semibold text-white">Estado de alumnos matriculados</h2>
+              <h2 className="text-lg font-semibold text-dark-50">Estado de alumnos matriculados</h2>
               <span className="text-dark-400 text-sm">{totalMatriculados} alumno(s)</span>
             </div>
 
@@ -283,16 +283,16 @@ const Estadisticas = () => {
                       ...(examenes?.estados?.abandonados?.alumnos || []),
                     ].map((alumno) => (
                       <tr key={alumno.id} className="hover:bg-dark-800/40 transition-colors">
-                        <td className="table-cell font-medium text-white">{alumno.nombre}</td>
+                        <td className="table-cell font-medium text-dark-50">{alumno.nombre}</td>
                         <td className="table-cell font-mono text-dark-300">{alumno.rut}</td>
                         <td className="table-cell">{formatDate(alumno.matricula_fecha)}</td>
                         <td className="table-cell">
                           <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border ${
                             alumno.estado === 'finalizado'
-                              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                              ? 'bg-emerald-500/10 text-emerald-800 border-emerald-500/20'
                               : alumno.estado === 'abandonado'
-                                ? 'bg-red-500/10 text-red-400 border-red-500/20'
-                                : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                                ? 'bg-red-500/10 text-red-800 border-red-500/20'
+                                : 'bg-amber-500/10 text-amber-800 border-amber-500/20'
                           }`}>
                             {ESTADO_LABELS[alumno.estado] || alumno.estado}
                           </span>
@@ -308,19 +308,19 @@ const Estadisticas = () => {
           <div className="glass-card p-6">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-4">
               <div>
-                <h2 className="text-lg font-semibold text-amber-400">Alumnos pendientes de exámenes</h2>
+                <h2 className="text-lg font-semibold text-amber-800">Alumnos pendientes de exámenes</h2>
                 <p className="text-dark-400 text-sm mt-1">
                   Se clasifica según si falta teórico, práctico o ambos.
                 </p>
               </div>
               <div className="flex flex-wrap gap-2 text-xs">
-                <span className="px-3 py-1 rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                <span className="px-3 py-1 rounded-lg bg-blue-500/10 text-blue-800 border border-blue-500/20">
                   Pendiente teórico: {examenes?.pendientes?.teorico || 0}
                 </span>
-                <span className="px-3 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <span className="px-3 py-1 rounded-lg bg-emerald-500/10 text-emerald-800 border border-emerald-500/20">
                   Pendiente práctico: {examenes?.pendientes?.practico || 0}
                 </span>
-                <span className="px-3 py-1 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                <span className="px-3 py-1 rounded-lg bg-amber-500/10 text-amber-800 border border-amber-500/20">
                   Pendiente ambos: {examenes?.pendientes?.ambos || 0}
                 </span>
               </div>
@@ -342,11 +342,11 @@ const Estadisticas = () => {
                   <tbody className="divide-y divide-dark-700/30">
                     {(examenes?.pendientes?.alumnos || []).map((alumno) => (
                       <tr key={alumno.id} className="hover:bg-dark-800/40 transition-colors">
-                        <td className="table-cell font-medium text-white">{alumno.nombre}</td>
+                        <td className="table-cell font-medium text-dark-50">{alumno.nombre}</td>
                         <td className="table-cell font-mono text-dark-300">{alumno.rut}</td>
                         <td className="table-cell">{formatDate(alumno.matricula_fecha)}</td>
                         <td className="table-cell">
-                          <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500/10 text-amber-800 border border-amber-500/20">
                             {PENDIENTE_LABELS[alumno.pendiente] || 'Pendiente'}
                           </span>
                         </td>

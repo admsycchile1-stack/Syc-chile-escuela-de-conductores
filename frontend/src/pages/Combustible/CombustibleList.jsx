@@ -135,7 +135,7 @@ const CombustibleList = () => {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="page-title">Combustible</h1>
@@ -159,21 +159,21 @@ const CombustibleList = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="glass-card p-5">
           <p className="text-dark-400 text-sm mb-2">Total litros</p>
-          <p className="text-2xl font-bold text-white">{resumen.totalLitros.toFixed(2)} L</p>
+          <p className="text-2xl font-bold text-dark-50">{resumen.totalLitros.toFixed(2)} L</p>
         </div>
         <div className="glass-card p-5">
           <p className="text-dark-400 text-sm mb-2">Total cargado</p>
-          <p className="text-2xl font-bold text-emerald-400">{formatCurrency(resumen.totalPrecio)}</p>
+          <p className="text-2xl font-bold text-emerald-800">{formatCurrency(resumen.totalPrecio)}</p>
         </div>
         <div className="glass-card p-5">
           <p className="text-dark-400 text-sm mb-2">Kilómetros recorridos</p>
-          <p className="text-2xl font-bold text-blue-400">
+          <p className="text-2xl font-bold text-blue-800">
             {new Intl.NumberFormat('es-CL').format(resumen.totalKilometros)} km
           </p>
         </div>
         <div className="glass-card p-5">
           <p className="text-dark-400 text-sm mb-2">Rendimiento promedio</p>
-          <p className="text-2xl font-bold text-amber-400">{resumen.rendimientoPromedio.toFixed(2)} km/L</p>
+          <p className="text-2xl font-bold text-amber-800">{resumen.rendimientoPromedio.toFixed(2)} km/L</p>
         </div>
       </div>
 
@@ -236,27 +236,27 @@ const CombustibleList = () => {
                 {registros.map((registro) => (
                   <tr key={registro.id} className="hover:bg-dark-800/40 transition-colors">
                     <td className="table-cell">{formatDate(registro.fecha)}</td>
-                    <td className="table-cell font-medium text-white">{registro.patente}</td>
+                    <td className="table-cell font-medium text-dark-50">{registro.patente}</td>
                     <td className="table-cell text-dark-300">{Number(registro.litros || 0).toFixed(2)} L</td>
-                    <td className="table-cell text-emerald-400 font-medium">{formatCurrency(registro.precio_cargado)}</td>
+                    <td className="table-cell text-emerald-800 font-medium">{formatCurrency(registro.precio_cargado)}</td>
                     <td className="table-cell text-dark-300">
                       {new Intl.NumberFormat('es-CL').format(registro.kilometros_recorridos || 0)} km
                     </td>
-                    <td className="table-cell hidden xl:table-cell text-amber-400">
+                    <td className="table-cell hidden xl:table-cell text-amber-800">
                       {Number(registro.rendimiento_km_litro || 0).toFixed(2)} km/L
                     </td>
                     <td className="table-cell text-right">
                       <div className="flex items-center justify-end gap-1">
                         <button
                           onClick={() => openEdit(registro)}
-                          className="p-2 rounded-lg text-dark-400 hover:text-amber-400 hover:bg-amber-500/10 transition-all"
+                          className="p-2 rounded-lg text-dark-400 hover:text-amber-800 hover:bg-amber-500/10 transition-all"
                           title="Editar"
                         >
                           <HiOutlinePencil className="text-lg" />
                         </button>
                         <button
                           onClick={() => setDeleteConfirm(registro)}
-                          className="p-2 rounded-lg text-dark-400 hover:text-red-400 hover:bg-red-500/10 transition-all"
+                          className="p-2 rounded-lg text-dark-400 hover:text-red-800 hover:bg-red-500/10 transition-all"
                           title="Eliminar"
                         >
                           <HiOutlineTrash className="text-lg" />
@@ -277,7 +277,7 @@ const CombustibleList = () => {
         title={editing ? 'Editar Registro de Combustible' : 'Nuevo Registro de Combustible'}
       >
         {error && (
-          <div className="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-sm">
+          <div className="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-800 text-sm">
             {error}
           </div>
         )}

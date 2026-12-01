@@ -171,11 +171,11 @@ const AlumnoDetail = () => {
   ];
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex items-center gap-4">
         <button onClick={() => navigate('/alumnos')}
-          className="p-2 rounded-xl text-dark-400 hover:text-white hover:bg-dark-800 transition-all">
+          className="p-2 rounded-xl text-dark-400 hover:text-dark-50 hover:bg-dark-800 transition-all">
           <HiOutlineArrowLeft className="text-xl" />
         </button>
         <div className="flex-1">
@@ -189,7 +189,7 @@ const AlumnoDetail = () => {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Personal Info */}
         <div className="glass-card p-6">
-          <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+          <h2 className="text-lg font-semibold text-dark-50 mb-4 flex items-center gap-2">
             <HiOutlineUser className="text-primary-400" /> Información Personal
           </h2>
           <div className="space-y-3">
@@ -215,14 +215,14 @@ const AlumnoDetail = () => {
 
         {/* Documents Section */}
         <div className="glass-card p-6 lg:col-span-2">
-          <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-            <HiOutlineDocumentText className="text-amber-400" /> Documentos del Alumno
+          <h2 className="text-lg font-semibold text-dark-50 mb-4 flex items-center gap-2">
+            <HiOutlineDocumentText className="text-amber-800" /> Documentos del Alumno
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="bg-dark-900/50 p-4 rounded-xl border border-dark-700/30">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-medium text-white flex items-center gap-2">
-                  <HiOutlineIdentification className="text-blue-400" /> Cédula de Identidad
+                <span className="text-sm font-medium text-dark-50 flex items-center gap-2">
+                  <HiOutlineIdentification className="text-blue-800" /> Cédula de Identidad
                 </span>
               </div>
               {alumno.cedula_url ? (
@@ -234,7 +234,7 @@ const AlumnoDetail = () => {
                   <button
                     type="button"
                     onClick={() => handleDocumentoDelete('cedula')}
-                    className="text-red-400 hover:text-red-300 text-xs"
+                    className="text-red-800 hover:text-red-900 text-xs"
                   >
                     Eliminar
                   </button>
@@ -251,8 +251,8 @@ const AlumnoDetail = () => {
 
             <div className="bg-dark-900/50 p-4 rounded-xl border border-dark-700/30">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-medium text-white flex items-center gap-2">
-                  <HiOutlineDocumentText className="text-blue-400" /> Contrato
+                <span className="text-sm font-medium text-dark-50 flex items-center gap-2">
+                  <HiOutlineDocumentText className="text-blue-800" /> Contrato
                 </span>
               </div>
               {alumno.contrato_url ? (
@@ -264,7 +264,7 @@ const AlumnoDetail = () => {
                   <button
                     type="button"
                     onClick={() => handleDocumentoDelete('contrato')}
-                    className="text-red-400 hover:text-red-300 text-xs"
+                    className="text-red-800 hover:text-red-900 text-xs"
                   >
                     Eliminar
                   </button>
@@ -283,21 +283,21 @@ const AlumnoDetail = () => {
 
         {/* Financial Summary */}
         <div className="glass-card p-6">
-          <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-            <HiOutlineCash className="text-emerald-400" /> Resumen Financiero
+          <h2 className="text-lg font-semibold text-dark-50 mb-4 flex items-center gap-2">
+            <HiOutlineCash className="text-emerald-800" /> Resumen Financiero
           </h2>
           <div className="grid grid-cols-2 gap-4 mb-6">
             <div className="bg-dark-900/50 rounded-xl p-4 text-center">
               <p className="text-dark-400 text-xs mb-1">Valor Curso</p>
-              <p className="text-xl font-bold text-white">{alumno.valor_curso ? formatCurrency(alumno.valor_curso) : '-'}</p>
+              <p className="text-xl font-bold text-dark-50">{alumno.valor_curso ? formatCurrency(alumno.valor_curso) : '-'}</p>
             </div>
             <div className="bg-dark-900/50 rounded-xl p-4 text-center">
               <p className="text-dark-400 text-xs mb-1">Total Pagado</p>
-              <p className="text-xl font-bold text-emerald-400">{formatCurrency(alumno.total_pagado || 0)}</p>
+              <p className="text-xl font-bold text-emerald-800">{formatCurrency(alumno.total_pagado || 0)}</p>
             </div>
             <div className="bg-dark-900/50 rounded-xl p-4 text-center col-span-2">
               <p className="text-dark-400 text-xs mb-1">Saldo Pendiente</p>
-              <p className={`text-xl font-bold ${alumno.saldo_pendiente > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>
+              <p className={`text-xl font-bold ${alumno.saldo_pendiente > 0 ? 'text-amber-800' : 'text-emerald-800'}`}>
                 {alumno.saldo_pendiente !== null ? formatCurrency(alumno.saldo_pendiente) : '-'}
               </p>
             </div>
@@ -307,8 +307,8 @@ const AlumnoDetail = () => {
 
       {/* Exams */}
       <div className="glass-card p-6">
-        <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-          <HiOutlineClipboardCheck className="text-blue-400" /> Exámenes
+        <h2 className="text-lg font-semibold text-dark-50 mb-4 flex items-center gap-2">
+          <HiOutlineClipboardCheck className="text-blue-800" /> Exámenes
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {examenes && examFields.map(({ key, label }) => (
@@ -321,7 +321,7 @@ const AlumnoDetail = () => {
                 <span className="text-sm font-medium text-dark-200">{label}</span>
                 <button onClick={() => handleExamenToggle(key, !examenes[key])}
                   className={`p-1.5 rounded-lg transition-all ${
-                    examenes[key] ? 'text-emerald-400 hover:bg-emerald-500/20' : 'text-dark-500 hover:bg-dark-700'
+                    examenes[key] ? 'text-emerald-800 hover:bg-emerald-500/20' : 'text-dark-500 hover:bg-dark-700'
                   }`}>
                   {examenes[key] ? <HiOutlineCheckCircle className="text-xl" /> : <HiOutlineXCircle className="text-xl" />}
                 </button>
@@ -337,8 +337,8 @@ const AlumnoDetail = () => {
       {/* Payments */}
       <div className="glass-card p-6">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-white flex items-center gap-2">
-            <HiOutlineCash className="text-amber-400" /> Pagos
+          <h2 className="text-lg font-semibold text-dark-50 flex items-center gap-2">
+            <HiOutlineCash className="text-amber-800" /> Pagos
           </h2>
           <button onClick={() => { setShowPagoModal(true); setPagoError(''); }}
             className="btn-primary flex items-center gap-2 text-sm">
@@ -364,7 +364,7 @@ const AlumnoDetail = () => {
                 {alumno.pagos?.map((pago) => (
                   <tr key={pago.id} className="hover:bg-dark-800/40 transition-colors">
                     <td className="table-cell">{formatDate(pago.fecha)}</td>
-                    <td className="table-cell font-medium text-emerald-400">{formatCurrency(pago.monto)}</td>
+                    <td className="table-cell font-medium text-emerald-800">{formatCurrency(pago.monto)}</td>
                     <td className="table-cell capitalize">{pago.metodo_pago || '-'}</td>
                     <td className="table-cell">
                       {pago.comprobante_url ? (
@@ -374,7 +374,7 @@ const AlumnoDetail = () => {
                     </td>
                     <td className="table-cell text-right">
                       <button onClick={() => handleDeletePago(pago.id)}
-                        className="p-2 rounded-lg text-dark-400 hover:text-red-400 hover:bg-red-500/10 transition-all">
+                        className="p-2 rounded-lg text-dark-400 hover:text-red-800 hover:bg-red-500/10 transition-all">
                         <HiOutlineTrash />
                       </button>
                     </td>
@@ -389,7 +389,7 @@ const AlumnoDetail = () => {
       {/* Payment Modal */}
       <Modal isOpen={showPagoModal} onClose={() => setShowPagoModal(false)} title="Registrar Pago">
         {pagoError && (
-          <div className="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-sm">{pagoError}</div>
+          <div className="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-800 text-sm">{pagoError}</div>
         )}
         <form onSubmit={handlePagoSubmit} className="space-y-4">
           <div>

@@ -127,11 +127,11 @@ const Egresos = () => {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="page-title">Egresos</h1>
-          <p className="text-dark-400 mt-1">Total: <span className="text-red-400 font-semibold">{formatCurrency(total)}</span></p>
+          <p className="text-dark-400 mt-1">Total: <span className="text-red-800 font-semibold">{formatCurrency(total)}</span></p>
         </div>
         <div className="flex gap-2">
           <button onClick={() => { setShowCatModal(true); setCatError(''); }}
@@ -181,7 +181,7 @@ const Egresos = () => {
                 {egresos.map((egreso) => (
                   <tr key={egreso.id} className="hover:bg-dark-800/40 transition-colors">
                     <td className="table-cell">{formatDate(egreso.fecha)}</td>
-                    <td className="table-cell font-medium text-red-400">{formatCurrency(egreso.monto)}</td>
+                    <td className="table-cell font-medium text-red-800">{formatCurrency(egreso.monto)}</td>
                     <td className="table-cell">
                       <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-dark-700 text-dark-300 border border-dark-600">
                         {egreso.categoria?.nombre || '-'}
@@ -197,11 +197,11 @@ const Egresos = () => {
                     <td className="table-cell text-right">
                       <div className="flex items-center justify-end gap-1">
                         <button onClick={() => openEdit(egreso)}
-                          className="p-2 rounded-lg text-dark-400 hover:text-amber-400 hover:bg-amber-500/10 transition-all">
+                          className="p-2 rounded-lg text-dark-400 hover:text-amber-800 hover:bg-amber-500/10 transition-all">
                           <HiOutlinePencil />
                         </button>
                         <button onClick={() => setDeleteConfirm(egreso)}
-                          className="p-2 rounded-lg text-dark-400 hover:text-red-400 hover:bg-red-500/10 transition-all">
+                          className="p-2 rounded-lg text-dark-400 hover:text-red-800 hover:bg-red-500/10 transition-all">
                           <HiOutlineTrash />
                         </button>
                       </div>
@@ -216,7 +216,7 @@ const Egresos = () => {
 
       {/* Egreso Modal */}
       <Modal isOpen={showModal} onClose={() => setShowModal(false)} title={editing ? 'Editar Egreso' : 'Nuevo Egreso'}>
-        {error && <div className="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-sm">{error}</div>}
+        {error && <div className="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-800 text-sm">{error}</div>}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -260,7 +260,7 @@ const Egresos = () => {
 
       {/* Category Modal */}
       <Modal isOpen={showCatModal} onClose={() => setShowCatModal(false)} title="Nueva Categoría" size="sm">
-        {catError && <div className="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-sm">{catError}</div>}
+        {catError && <div className="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-800 text-sm">{catError}</div>}
         <form onSubmit={handleCatSubmit} className="space-y-4">
           <div>
             <label className="label-field">Nombre de la categoría *</label>

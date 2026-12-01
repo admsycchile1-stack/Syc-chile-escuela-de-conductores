@@ -1,105 +1,74 @@
-import React, { useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import React from 'react';
+import { NavLink } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
-  HiOutlineAcademicCap,
-  HiOutlineUsers,
-  HiOutlineUserGroup,
-  HiOutlineCurrencyDollar,
-  HiOutlineDocumentText,
-  HiOutlineChartBar,
-  HiOutlineLogout,
-  HiOutlineHome,
-  HiOutlineArrowSmLeft,
-  HiOutlineArrowSmRight,
-  HiOutlineCash,
-  HiOutlineTrendingDown,
-  HiOutlineTruck,
+  HiOutlineAcademicCap, HiOutlineUsers, HiOutlineUserGroup, HiOutlineCurrencyDollar,
+  HiOutlineDocumentText, HiOutlineChartBar, HiOutlineLogout, HiOutlineHome,
+  HiOutlineCash, HiOutlineTrendingDown, HiOutlineTruck, HiOutlineX, HiOutlineChevronDoubleLeft,
+  HiOutlineChevronDoubleRight,
 } from 'react-icons/hi';
+import Brand from './Brand';
 
-const menuItems = [
-  { path: '/', label: 'Dashboard', icon: HiOutlineHome },
-  { path: '/alumnos', label: 'Alumnos', icon: HiOutlineAcademicCap },
-  { path: '/instructores', label: 'Instructores', icon: HiOutlineUserGroup },
-  { path: '/ingresos', label: 'Ingresos', icon: HiOutlineCash },
-  { path: '/egresos', label: 'Egresos', icon: HiOutlineTrendingDown },
-  { path: '/combustible', label: 'Combustible', icon: HiOutlineTruck },
-  { path: '/reportes', label: 'Reportes', icon: HiOutlineCurrencyDollar },
-  { path: '/documentos', label: 'Documentos', icon: HiOutlineDocumentText },
-  { path: '/estadisticas', label: 'Estadísticas', icon: HiOutlineChartBar },
-  { path: '/usuarios', label: 'Usuarios', icon: HiOutlineUsers },
+export const navigation = [
+  { label: 'Escuela', items: [
+    { path: '/', label: 'Resumen', icon: HiOutlineHome },
+    { path: '/alumnos', label: 'Alumnos', icon: HiOutlineAcademicCap },
+    { path: '/instructores', label: 'Instructores', icon: HiOutlineUserGroup },
+    { path: '/documentos', label: 'Documentos', icon: HiOutlineDocumentText },
+  ] },
+  { label: 'Finanzas', items: [
+    { path: '/ingresos', label: 'Ingresos', icon: HiOutlineCash },
+    { path: '/egresos', label: 'Egresos', icon: HiOutlineTrendingDown },
+    { path: '/combustible', label: 'Combustible', icon: HiOutlineTruck },
+    { path: '/reportes', label: 'Reportes', icon: HiOutlineCurrencyDollar },
+  ] },
+  { label: 'Administración', items: [
+    { path: '/estadisticas', label: 'Estadísticas', icon: HiOutlineChartBar },
+    { path: '/usuarios', label: 'Usuarios', icon: HiOutlineUsers },
+  ] },
 ];
 
-const Sidebar = () => {
-  const [collapsed, setCollapsed] = useState(false);
+export const getInitials = (name) => name?.trim().split(/\s+/).slice(0, 2)
+  .map((part) => part[0]).join('').toUpperCase() || 'S';
+
+const Sidebar = ({ open, onClose, closeButtonRef, compact, onToggleCompact }) => {
   const { logout, usuario } = useAuth();
-  const location = useLocation();
 
   return (
-    <aside
-      className={`fixed left-0 top-0 h-screen bg-dark-900/95 backdrop-blur-xl border-r border-dark-700/50
-        flex flex-col transition-all duration-300 z-50
-        ${collapsed ? 'w-20' : 'w-64'}`}
-    >
-      {/* Logo */}
-      <div className="p-5 border-b border-dark-700/50">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center shadow-lg shadow-primary-500/30 flex-shrink-0">
-            <HiOutlineAcademicCap className="text-white text-xl" />
-          </div>
-          {!collapsed && (
-            <div className="animate-fade-in">
-              <h1 className="text-lg font-bold text-white leading-tight">AutoEscuela</h1>
-              <p className="text-xs text-dark-400">Sistema de Gestión</p>
-            </div>
-          )}
-        </div>
+    <aside id="site-navigation" className={open ? 'syc-sidebar is-open' : 'syc-sidebar'}
+      role={open ? 'dialog' : undefined} aria-modal={open || undefined} aria-label="Menú de navegación">
+      <div className="syc-sidebar-brand">
+        <NavLink to="/" onClick={onClose} aria-label="SYC Chile, inicio"><Brand /></NavLink>
+        <button ref={closeButtonRef} type="button" className="syc-mobile-close" onClick={onClose}
+          aria-label="Cerrar menú"><HiOutlineX /></button>
       </div>
-
-      {/* Navigation */}
-      <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
-        {menuItems.map(({ path, label, icon: Icon }) => {
-          const isActive = path === '/' ? location.pathname === '/' : location.pathname.startsWith(path);
-          return (
-            <NavLink
-              key={path}
-              to={path}
-              className={isActive ? 'sidebar-link-active' : 'sidebar-link'}
-              title={collapsed ? label : ''}
-            >
-              <Icon className={`text-xl flex-shrink-0 ${isActive ? 'text-primary-400' : ''}`} />
-              {!collapsed && <span className="animate-fade-in">{label}</span>}
-            </NavLink>
-          );
-        })}
-      </nav>
-
-      {/* User & Collapse */}
-      <div className="p-3 border-t border-dark-700/50 space-y-2">
-        {!collapsed && usuario && (
-          <div className="px-4 py-2 animate-fade-in">
-            <p className="text-sm font-medium text-dark-200 truncate">{usuario.nombre}</p>
-            <p className="text-xs text-dark-500 truncate">{usuario.email}</p>
+      <nav className="syc-nav" aria-label="Navegación principal">
+        {navigation.map(({ label, items }) => (
+          <div key={label} className="syc-nav-group">
+            <p>{label}</p>
+            {items.map(({ path, label: name, icon: Icon }) => (
+              <NavLink key={path} to={path} end={path === '/'} onClick={onClose} aria-label={name} title={compact ? name : undefined}
+                className={({ isActive }) => isActive ? 'syc-nav-link is-active' : 'syc-nav-link'}>
+                <Icon aria-hidden="true" />
+                <span>{name}</span>
+              </NavLink>
+            ))}
           </div>
-        )}
-        <button
-          onClick={logout}
-          className="sidebar-link w-full text-red-400 hover:text-red-300 hover:bg-red-500/10"
-          title="Cerrar sesión"
-        >
-          <HiOutlineLogout className="text-xl flex-shrink-0" />
-          {!collapsed && <span>Cerrar Sesión</span>}
-        </button>
-        <button
-          onClick={() => setCollapsed(!collapsed)}
-          className="sidebar-link w-full justify-center"
-          title={collapsed ? 'Expandir' : 'Colapsar'}
-        >
-          {collapsed ? (
-            <HiOutlineArrowSmRight className="text-xl" />
-          ) : (
-            <HiOutlineArrowSmLeft className="text-xl" />
-          )}
+        ))}
+      </nav>
+      <button type="button" className="syc-collapse-button" onClick={onToggleCompact}
+        aria-label={compact ? 'Expandir navegación' : 'Contraer navegación'}
+        title={compact ? 'Expandir navegación' : 'Contraer navegación'}>
+        {compact ? <HiOutlineChevronDoubleRight /> : <HiOutlineChevronDoubleLeft />}
+      </button>
+      <div className="syc-account">
+        <div className="syc-account-avatar" aria-hidden="true">{getInitials(usuario?.nombre)}</div>
+        <div className="syc-account-name">
+          <strong>{usuario?.nombre || 'Mi cuenta'}</strong>
+          <span>{usuario?.email}</span>
+        </div>
+        <button type="button" onClick={logout} aria-label="Cerrar sesión" title="Cerrar sesión">
+          <HiOutlineLogout />
         </button>
       </div>
     </aside>

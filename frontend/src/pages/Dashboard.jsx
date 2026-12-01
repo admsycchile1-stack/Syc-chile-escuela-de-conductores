@@ -1,155 +1,109 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { HiOutlineAcademicCap, HiOutlineArrowRight, HiOutlineChartBar, HiOutlineDocumentText } from 'react-icons/hi';
 import api from '../api/axios';
-import StatCard from '../components/charts/StatCard';
 import { formatCurrency } from '../utils/formatters';
-import {
-  HiOutlineAcademicCap,
-  HiOutlineUserGroup,
-  HiOutlineCash,
-  HiOutlineTrendingDown,
-  HiOutlineTrendingUp,
-  HiOutlineScale,
-  HiOutlineArrowRight,
-} from 'react-icons/hi';
+
+const studentMetrics = [
+  { key: 'totalAlumnos', label: 'Alumnos registrados', color: 'total' },
+  { key: 'alumnosEnCurso', label: 'En curso', color: 'active' },
+  { key: 'alumnosFinalizados', label: 'Finalizados', color: 'done' },
+  { key: 'alumnosAbandonados', label: 'Abandonados', color: 'left' },
+];
+
+const shortcuts = [
+  { to: '/alumnos', label: 'Alumnos', detail: 'Matrículas y fichas', icon: HiOutlineAcademicCap },
+  { to: '/documentos', label: 'Documentos', detail: 'Archivos de la escuela', icon: HiOutlineDocumentText },
+  { to: '/estadisticas', label: 'Estadísticas', detail: 'Actividad académica', icon: HiOutlineChartBar },
+];
+
+const periods = [
+  { label: 'Este mes', income: 'ingresosMes', expense: 'egresosMes', balance: 'balanceMes' },
+  { label: 'Acumulado', income: 'totalIngresos', expense: 'totalEgresos', balance: 'balance' },
+];
 
 const Dashboard = () => {
   const [resumen, setResumen] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [request, setRequest] = useState(0);
 
   useEffect(() => {
-    const fetchResumen = async () => {
-      try {
-        const res = await api.get('/estadisticas/resumen');
-        setResumen(res.data);
-      } catch (error) {
-        console.error('Error al cargar resumen:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchResumen();
-  }, []);
+    const controller = new AbortController();
+    api.get('/estadisticas/resumen', { signal: controller.signal })
+      .then(({ data }) => setResumen(data))
+      .catch(() => { if (!controller.signal.aborted) setResumen(null); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [request]);
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="w-10 h-10 border-4 border-primary-500/30 border-t-primary-500 rounded-full animate-spin" />
-      </div>
-    );
-  }
+  const count = (key) => resumen ? Number(resumen[key] ?? 0).toLocaleString('es-CL') : '—';
+  const amount = (key) => resumen ? formatCurrency(resumen[key] ?? 0) : '—';
 
   return (
-    <div className="space-y-8 animate-fade-in">
-      {/* Header */}
-      <div>
-        <h1 className="page-title">Dashboard</h1>
-        <p className="text-dark-400 mt-1">Resumen general del sistema</p>
-      </div>
-
-      {/* Student Stats */}
-      <div>
-        <h2 className="text-lg font-semibold text-dark-200 mb-4">Alumnos</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard
-            title="Total Alumnos"
-            value={resumen?.totalAlumnos || 0}
-            icon={HiOutlineAcademicCap}
-            color="primary"
-          />
-          <StatCard
-            title="En Curso"
-            value={resumen?.alumnosEnCurso || 0}
-            icon={HiOutlineUserGroup}
-            color="blue"
-          />
-          <StatCard
-            title="Finalizados"
-            value={resumen?.alumnosFinalizados || 0}
-            icon={HiOutlineTrendingUp}
-            color="emerald"
-          />
-          <StatCard
-            title="Abandonados"
-            value={resumen?.alumnosAbandonados || 0}
-            icon={HiOutlineTrendingDown}
-            color="red"
-          />
+    <div className="syc-dashboard">
+      <section className="syc-hero">
+        <img src={process.env.PUBLIC_URL + '/ruta-syc.webp'} alt="" />
+        <div className="syc-hero-copy">
+          <h1>Resumen de<br />operaciones</h1>
+          <p>Alumnos y finanzas de tu escuela en un solo lugar.</p>
+          <Link to="/alumnos" className="syc-hero-action">Gestionar alumnos <HiOutlineArrowRight aria-hidden="true" /></Link>
         </div>
-      </div>
+      </section>
 
-      {/* Financial Stats */}
-      <div>
-        <h2 className="text-lg font-semibold text-dark-200 mb-4">Finanzas del Mes</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <StatCard
-            title="Ingresos del Mes"
-            value={formatCurrency(resumen?.ingresosMes || 0)}
-            icon={HiOutlineCash}
-            color="emerald"
-          />
-          <StatCard
-            title="Egresos del Mes"
-            value={formatCurrency(resumen?.egresosMes || 0)}
-            icon={HiOutlineTrendingDown}
-            color="amber"
-          />
-          <StatCard
-            title="Balance del Mes"
-            value={formatCurrency(resumen?.balanceMes || 0)}
-            icon={HiOutlineScale}
-            color={resumen?.balanceMes >= 0 ? 'emerald' : 'red'}
-          />
+      {loading && <p className="syc-data-message" role="status">Cargando resumen…</p>}
+      {!loading && !resumen && (
+        <div className="syc-data-message" role="status">
+          <p>No pudimos cargar los datos del resumen.</p>
+          <button type="button" className="btn-secondary" onClick={() => {
+            setLoading(true);
+            setRequest(request + 1);
+          }}>Volver a intentar</button>
         </div>
-      </div>
+      )}
 
-      {/* Total Financial Stats */}
-      <div>
-        <h2 className="text-lg font-semibold text-dark-200 mb-4">Totales Acumulados</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <StatCard
-            title="Total Ingresos"
-            value={formatCurrency(resumen?.totalIngresos || 0)}
-            icon={HiOutlineCash}
-            color="emerald"
-          />
-          <StatCard
-            title="Total Egresos"
-            value={formatCurrency(resumen?.totalEgresos || 0)}
-            icon={HiOutlineTrendingDown}
-            color="amber"
-          />
-          <StatCard
-            title="Balance Total"
-            value={formatCurrency(resumen?.balance || 0)}
-            icon={HiOutlineScale}
-            color={resumen?.balance >= 0 ? 'emerald' : 'red'}
-          />
-        </div>
-      </div>
-
-      {/* Quick Links */}
-      <div>
-        <h2 className="text-lg font-semibold text-dark-200 mb-4">Accesos Rápidos</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[
-            { to: '/alumnos', label: 'Gestionar Alumnos', icon: HiOutlineAcademicCap },
-            { to: '/reportes', label: 'Ver Reportes', icon: HiOutlineCash },
-            { to: '/estadisticas', label: 'Estadísticas', icon: HiOutlineTrendingUp },
-          ].map(({ to, label, icon: Icon }) => (
-            <Link
-              key={to}
-              to={to}
-              className="glass-card-hover p-5 flex items-center justify-between group"
-            >
-              <div className="flex items-center gap-3">
-                <Icon className="text-2xl text-primary-400" />
-                <span className="font-medium text-dark-200">{label}</span>
+      <div className="syc-dashboard-grid">
+        <section className="syc-panel syc-students" aria-labelledby="student-summary">
+          <header className="syc-panel-header">
+            <h2 id="student-summary">Actividad académica</h2>
+            <Link to="/alumnos">Ver alumnos <HiOutlineArrowRight aria-hidden="true" /></Link>
+          </header>
+          <dl className="syc-student-metrics">
+            {studentMetrics.map(({ key, label, color }) => (
+              <div key={key} className={'syc-metric syc-metric-' + color}>
+                <dt>{label}</dt>
+                <dd>{count(key)}</dd>
               </div>
-              <HiOutlineArrowRight className="text-dark-500 group-hover:text-primary-400 transition-colors" />
+            ))}
+          </dl>
+        </section>
+        <section className="syc-panel syc-finance" aria-labelledby="finance-title">
+          <header className="syc-panel-header">
+            <h2 id="finance-title">Finanzas</h2>
+            <Link to="/reportes">Ver reportes <HiOutlineArrowRight aria-hidden="true" /></Link>
+          </header>
+          <div className="syc-finance-grid">
+            {periods.map(({ label, income, expense, balance }) => (
+              <div className="syc-finance-period" key={label}>
+                <h3>{label}</h3>
+                <dl>
+                  <div><dt>Ingresos</dt><dd>{amount(income)}</dd></div>
+                  <div><dt>Egresos</dt><dd>{amount(expense)}</dd></div>
+                  <div className="syc-balance"><dt>Balance</dt><dd className={resumen?.[balance] < 0 ? 'text-red-700' : ''}>{amount(balance)}</dd></div>
+                </dl>
+              </div>
+            ))}
+          </div>
+        </section>
+        <section className="syc-panel syc-shortcuts" aria-labelledby="quick-links">
+          <header className="syc-panel-header"><h2 id="quick-links">Accesos directos</h2></header>
+          {shortcuts.map(({ to, label, detail, icon: Icon }) => (
+            <Link key={to} to={to} className="syc-shortcut">
+              <span className="syc-shortcut-icon"><Icon aria-hidden="true" /></span>
+              <span><strong>{label}</strong><small>{detail}</small></span>
+              <HiOutlineArrowRight aria-hidden="true" />
             </Link>
           ))}
-        </div>
+        </section>
       </div>
     </div>
   );

@@ -2,9 +2,9 @@ import React from 'react';
 
 const StatusBadge = ({ status }) => {
   const config = {
-    en_curso: { label: 'En Curso', classes: 'bg-blue-500/20 text-blue-400 border-blue-500/30' },
-    finalizado: { label: 'Finalizado', classes: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' },
-    abandonado: { label: 'Abandonado', classes: 'bg-red-500/20 text-red-400 border-red-500/30' },
+    en_curso: { label: 'En Curso', classes: 'bg-blue-500/20 text-blue-800 border-blue-500/30' },
+    finalizado: { label: 'Finalizado', classes: 'bg-emerald-500/20 text-emerald-800 border-emerald-500/30' },
+    abandonado: { label: 'Abandonado', classes: 'bg-red-500/20 text-red-800 border-red-500/30' },
   };
 
   const { label, classes } = config[status] || config.en_curso;

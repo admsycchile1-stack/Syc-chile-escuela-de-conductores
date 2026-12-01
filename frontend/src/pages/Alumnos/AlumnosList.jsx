@@ -25,14 +25,14 @@ const PaymentReceiptBadge = ({ alumno }) => {
       : '1 pendiente';
 
     return (
-      <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border bg-amber-500/10 text-amber-400 border-amber-500/20">
+      <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border bg-amber-500/10 text-amber-800 border-amber-500/20">
         {label}
       </span>
     );
   }
 
   return (
-    <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border bg-emerald-500/10 text-emerald-400 border-emerald-500/20">
+    <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border bg-emerald-500/10 text-emerald-800 border-emerald-500/20">
       Al día
     </span>
   );
@@ -163,7 +163,7 @@ const AlumnosList = () => {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="page-title">Alumnos</h1>
@@ -225,7 +225,7 @@ const AlumnosList = () => {
               <tbody className="divide-y divide-dark-700/30">
                 {alumnos.map((alumno) => (
                   <tr key={alumno.id} className="hover:bg-dark-800/40 transition-colors">
-                    <td className="table-cell font-medium text-white">{alumno.nombre}</td>
+                    <td className="table-cell font-medium text-dark-50">{alumno.nombre}</td>
                     <td className="table-cell font-mono text-dark-300">{alumno.rut}</td>
                     <td className="table-cell hidden xl:table-cell text-dark-300">
                       {alumno.email || '-'}
@@ -254,12 +254,12 @@ const AlumnosList = () => {
                           <HiOutlineEye className="text-lg" />
                         </Link>
                         <button onClick={() => openEdit(alumno)}
-                          className="p-2 rounded-lg text-dark-400 hover:text-amber-400 hover:bg-amber-500/10 transition-all"
+                          className="p-2 rounded-lg text-dark-400 hover:text-amber-800 hover:bg-amber-500/10 transition-all"
                           title="Editar">
                           <HiOutlinePencil className="text-lg" />
                         </button>
                         <button onClick={() => setDeleteConfirm(alumno)}
-                          className="p-2 rounded-lg text-dark-400 hover:text-red-400 hover:bg-red-500/10 transition-all"
+                          className="p-2 rounded-lg text-dark-400 hover:text-red-800 hover:bg-red-500/10 transition-all"
                           title="Eliminar">
                           <HiOutlineTrash className="text-lg" />
                         </button>
@@ -277,7 +277,7 @@ const AlumnosList = () => {
       <Modal isOpen={showModal} onClose={() => setShowModal(false)}
         title={editingAlumno ? 'Editar Alumno' : 'Nuevo Alumno'} size="lg">
         {error && (
-          <div className="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-sm">
+          <div className="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-800 text-sm">
             {error}
           </div>
         )}

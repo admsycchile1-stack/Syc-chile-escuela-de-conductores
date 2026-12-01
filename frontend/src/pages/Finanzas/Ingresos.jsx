@@ -72,11 +72,11 @@ const Ingresos = () => {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="page-title">Ingresos</h1>
-          <p className="text-dark-400 mt-1">Total: <span className="text-emerald-400 font-semibold">{formatCurrency(total)}</span></p>
+          <p className="text-dark-400 mt-1">Total: <span className="text-emerald-800 font-semibold">{formatCurrency(total)}</span></p>
         </div>
         <button onClick={() => { setShowModal(true); setError(''); }} className="btn-success flex items-center gap-2">
           <HiOutlinePlus className="text-lg" /> Ingreso Manual
@@ -120,13 +120,13 @@ const Ingresos = () => {
                 {ingresos.map((ingreso) => (
                   <tr key={ingreso.id} className="hover:bg-dark-800/40 transition-colors">
                     <td className="table-cell">{formatDate(ingreso.fecha)}</td>
-                    <td className="table-cell font-medium text-emerald-400">{formatCurrency(ingreso.monto)}</td>
+                    <td className="table-cell font-medium text-emerald-800">{formatCurrency(ingreso.monto)}</td>
                     <td className="table-cell text-dark-300">{ingreso.descripcion || '-'}</td>
                     <td className="table-cell">
                       <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border ${
                         ingreso.tipo === 'automatico'
-                          ? 'bg-blue-500/20 text-blue-400 border-blue-500/30'
-                          : 'bg-violet-500/20 text-violet-400 border-violet-500/30'
+                          ? 'bg-blue-500/20 text-blue-800 border-blue-500/30'
+                          : 'bg-violet-500/20 text-violet-800 border-violet-500/30'
                       }`}>
                         {ingreso.tipo === 'automatico' ? 'Automático' : 'Manual'}
                       </span>
@@ -134,11 +134,11 @@ const Ingresos = () => {
                     <td className="table-cell text-right">
                       {ingreso.tipo === 'manual' ? (
                         <button onClick={() => setDeleteConfirm(ingreso)}
-                          className="p-2 rounded-lg text-dark-400 hover:text-red-400 hover:bg-red-500/10 transition-all">
+                          className="p-2 rounded-lg text-dark-400 hover:text-red-800 hover:bg-red-500/10 transition-all">
                           <HiOutlineTrash />
                         </button>
                       ) : (
-                        <span className="text-dark-600 text-xs">Auto</span>
+                        <span className="text-dark-500 text-xs">Auto</span>
                       )}
                     </td>
                   </tr>
@@ -151,7 +151,7 @@ const Ingresos = () => {
 
       <Modal isOpen={showModal} onClose={() => setShowModal(false)} title="Nuevo Ingreso Manual">
         {error && (
-          <div className="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-sm">{error}</div>
+          <div className="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-800 text-sm">{error}</div>
         )}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>

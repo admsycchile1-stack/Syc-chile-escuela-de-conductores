@@ -69,7 +69,7 @@ const InstructoresList = () => {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="page-title">Instructores</h1>
@@ -99,17 +99,17 @@ const InstructoresList = () => {
                     <span className="text-primary-400 font-bold text-lg">{inst.nombre.charAt(0)}</span>
                   </div>
                   <div>
-                    <h3 className="font-semibold text-white">{inst.nombre}</h3>
+                    <h3 className="font-semibold text-dark-50">{inst.nombre}</h3>
                     <p className="text-dark-400 text-sm font-mono">{inst.rut}</p>
                   </div>
                 </div>
                 <div className="flex gap-1">
                   <button onClick={() => openEdit(inst)}
-                    className="p-2 rounded-lg text-dark-400 hover:text-amber-400 hover:bg-amber-500/10 transition-all">
+                    className="p-2 rounded-lg text-dark-400 hover:text-amber-800 hover:bg-amber-500/10 transition-all">
                     <HiOutlinePencil />
                   </button>
                   <button onClick={() => setDeleteConfirm(inst)}
-                    className="p-2 rounded-lg text-dark-400 hover:text-red-400 hover:bg-red-500/10 transition-all">
+                    className="p-2 rounded-lg text-dark-400 hover:text-red-800 hover:bg-red-500/10 transition-all">
                     <HiOutlineTrash />
                   </button>
                 </div>
@@ -122,7 +122,7 @@ const InstructoresList = () => {
       <Modal isOpen={showModal} onClose={() => setShowModal(false)}
         title={editing ? 'Editar Instructor' : 'Nuevo Instructor'}>
         {error && (
-          <div className="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-sm">{error}</div>
+          <div className="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-800 text-sm">{error}</div>
         )}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>

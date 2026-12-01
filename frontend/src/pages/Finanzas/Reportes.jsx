@@ -8,7 +8,7 @@ import {
 } from 'recharts';
 import { HiOutlineCalendar, HiOutlineDownload } from 'react-icons/hi';
 
-const COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316'];
+const COLORS = ['#367357', '#496c94', '#ad731c', '#b94e38', '#73547e', '#9c4d77', '#3a7f80', '#b67a44'];
 
 const CustomTooltip = ({ active, payload, label }) => {
   if (active && payload && payload.length) {
@@ -50,7 +50,7 @@ const Reportes = () => {
   const totalEgresos = data?.resumenMensual?.reduce((s, m) => s + m.egresos, 0) || 0;
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="page-title">Reportes Financieros</h1>
@@ -86,15 +86,15 @@ const Reportes = () => {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="glass-card p-6 text-center">
               <p className="text-dark-400 text-sm mb-1">Total Ingresos {year}</p>
-              <p className="text-2xl font-bold text-emerald-400">{formatCurrency(totalIngresos)}</p>
+              <p className="text-2xl font-bold text-emerald-800">{formatCurrency(totalIngresos)}</p>
             </div>
             <div className="glass-card p-6 text-center">
               <p className="text-dark-400 text-sm mb-1">Total Egresos {year}</p>
-              <p className="text-2xl font-bold text-red-400">{formatCurrency(totalEgresos)}</p>
+              <p className="text-2xl font-bold text-red-800">{formatCurrency(totalEgresos)}</p>
             </div>
             <div className="glass-card p-6 text-center">
               <p className="text-dark-400 text-sm mb-1">Balance {year}</p>
-              <p className={`text-2xl font-bold ${totalIngresos - totalEgresos >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+              <p className={`text-2xl font-bold ${totalIngresos - totalEgresos >= 0 ? 'text-emerald-800' : 'text-red-800'}`}>
                 {formatCurrency(totalIngresos - totalEgresos)}
               </p>
             </div>
@@ -102,16 +102,16 @@ const Reportes = () => {
 
           {/* Monthly Chart */}
           <div className="glass-card p-6">
-            <h2 className="text-lg font-semibold text-white mb-4">Ingresos vs Egresos por Mes</h2>
+            <h2 className="text-lg font-semibold text-dark-50 mb-4">Ingresos vs Egresos por Mes</h2>
             <ResponsiveContainer width="100%" height={350}>
               <BarChart data={data?.resumenMensual || []}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-                <XAxis dataKey="nombre" stroke="#64748b" tick={{ fontSize: 12 }} />
-                <YAxis stroke="#64748b" tick={{ fontSize: 12 }} tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#d8dfd3" />
+                <XAxis dataKey="nombre" stroke="#53645a" tick={{ fontSize: 12 }} />
+                <YAxis stroke="#53645a" tick={{ fontSize: 12 }} tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`} />
                 <Tooltip content={<CustomTooltip />} />
                 <Legend />
-                <Bar dataKey="ingresos" name="Ingresos" fill="#10b981" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="egresos" name="Egresos" fill="#ef4444" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="ingresos" name="Ingresos" fill="#367357" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="egresos" name="Egresos" fill="#b94e38" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -119,7 +119,7 @@ const Reportes = () => {
           {/* Expenses by Category */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="glass-card p-6">
-              <h2 className="text-lg font-semibold text-white mb-4">Egresos por Categoría</h2>
+              <h2 className="text-lg font-semibold text-dark-50 mb-4">Egresos por Categoría</h2>
               {data?.egresosPorCategoria?.length > 0 ? (
                 <ResponsiveContainer width="100%" height={300}>
                   <PieChart>
@@ -141,7 +141,7 @@ const Reportes = () => {
 
             {/* Monthly Table */}
             <div className="glass-card p-6">
-              <h2 className="text-lg font-semibold text-white mb-4">Detalle Mensual</h2>
+              <h2 className="text-lg font-semibold text-dark-50 mb-4">Detalle Mensual</h2>
               <div className="overflow-x-auto">
                 <table className="w-full">
                   <thead>
@@ -156,9 +156,9 @@ const Reportes = () => {
                     {data?.resumenMensual?.map((m) => (
                       <tr key={m.mes} className="hover:bg-dark-800/40 transition-colors">
                         <td className="table-cell font-medium">{m.nombre}</td>
-                        <td className="table-cell text-right text-emerald-400">{formatCurrency(m.ingresos)}</td>
-                        <td className="table-cell text-right text-red-400">{formatCurrency(m.egresos)}</td>
-                        <td className={`table-cell text-right font-medium ${m.balance >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                        <td className="table-cell text-right text-emerald-800">{formatCurrency(m.ingresos)}</td>
+                        <td className="table-cell text-right text-red-800">{formatCurrency(m.egresos)}</td>
+                        <td className={`table-cell text-right font-medium ${m.balance >= 0 ? 'text-emerald-800' : 'text-red-800'}`}>
                           {formatCurrency(m.balance)}
                         </td>
                       </tr>

@@ -97,7 +97,7 @@ const DocumentosList = () => {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="page-title">Documentos</h1>
@@ -123,10 +123,10 @@ const DocumentosList = () => {
             <div key={doc.id} className="glass-card-hover p-5">
               <div className="flex items-start gap-3">
                 <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-500/20 to-blue-600/20 border border-blue-500/30 flex items-center justify-center flex-shrink-0">
-                  <HiOutlineDocumentText className="text-blue-400 text-lg" />
+                  <HiOutlineDocumentText className="text-blue-800 text-lg" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <h3 className="font-semibold text-white truncate">{doc.nombre}</h3>
+                  <h3 className="font-semibold text-dark-50 truncate">{doc.nombre}</h3>
                   {doc.tipo && (
                     <span className="inline-flex items-center px-2 py-0.5 rounded text-xs bg-dark-700 text-dark-400 mt-1">
                       {doc.tipo}
@@ -151,7 +151,7 @@ const DocumentosList = () => {
                   <HiOutlineDownload /> {downloadId === doc.id ? 'Descargando...' : 'Descargar'}
                 </button>
                 <button onClick={() => setDeleteConfirm(doc)}
-                  className="p-2 rounded-lg text-dark-400 hover:text-red-400 hover:bg-red-500/10 transition-all">
+                  className="p-2 rounded-lg text-dark-400 hover:text-red-800 hover:bg-red-500/10 transition-all">
                   <HiOutlineTrash />
                 </button>
               </div>
@@ -161,7 +161,7 @@ const DocumentosList = () => {
       )}
 
       <Modal isOpen={showModal} onClose={() => setShowModal(false)} title="Subir Documento">
-        {error && <div className="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-sm">{error}</div>}
+        {error && <div className="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-800 text-sm">{error}</div>}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="label-field">Nombre *</label>
