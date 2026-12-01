@@ -4,12 +4,13 @@ import { HiOutlineCheckCircle, HiOutlineMail, HiOutlinePhone, HiOutlineX } from 
 import { formatDate } from '../../utils/formatters';
 import { blockLabel, todayInChile, weekday } from './calendar';
 
-const SessionDetails = ({ session, instructor, onClose, onEdit, onRealization }) => {
+const SessionDetails = ({ session, instructor, onClose, onEdit, onRealization, onDelete }) => {
   const dialog = useRef(null);
   const titleId = useId();
   const { alumno, fecha, inicio, termino, bloques, realizada } = session;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const email = alumno.email?.trim();
   const phone = alumno.telefono?.trim();
   const dial = phone?.replace(/[^\d+]/g, '');
@@ -33,6 +34,18 @@ const SessionDetails = ({ session, instructor, onClose, onEdit, onRealization })
     } catch (failure) {
       setError(failure.response?.data?.error || 'No se pudo actualizar la clase.');
     } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await onDelete();
+      close(onClose);
+    } catch (failure) {
+      setError(failure.response?.data?.error || 'No se pudo eliminar el horario.');
       setBusy(false);
     }
   };
@@ -74,10 +87,23 @@ const SessionDetails = ({ session, instructor, onClose, onEdit, onRealization })
         )}
       </div>
       {error && <p className="agenda-error" role="alert">{error}</p>}
-      <footer className="agenda-dialog-footer">
-        <Link to={'/alumnos/' + alumno.id} className="btn-secondary">Ver ficha del alumno</Link>
-        <button type="button" className="btn-primary" onClick={() => close(onEdit)}>Editar clase</button>
-      </footer>
+      {confirmDelete ? (
+        <footer className="agenda-dialog-footer">
+          <p className="w-full">¿Eliminar este horario y liberar el cupo?</p>
+          <button type="button" className="btn-secondary" onClick={() => setConfirmDelete(false)} disabled={busy}>Volver</button>
+          <button type="button" className="btn-danger" onClick={remove} disabled={busy}>Confirmar eliminación</button>
+        </footer>
+      ) : (
+        <footer className="agenda-dialog-footer agenda-session-actions">
+          <Link to={'/alumnos/' + alumno.id} className="text-primary-600 underline">Ver ficha del alumno</Link>
+          <div>
+            <button type="button" className="btn-secondary" disabled={busy} onClick={() => close(() => onEdit(false))}>Editar horario</button>
+            <button type="button" className="btn-primary" disabled={busy} onClick={() => close(() => onEdit(true))}>Mover horario</button>
+            <button type="button" className="text-red-800 hover:underline" disabled={busy}
+              onClick={() => setConfirmDelete(true)}>Eliminar horario</button>
+          </div>
+        </footer>
+      )}
     </dialog>
   );
 };

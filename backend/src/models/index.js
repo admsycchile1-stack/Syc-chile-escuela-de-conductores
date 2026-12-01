@@ -5,6 +5,7 @@ const Alumno = require('./Alumno');
 const Examen = require('./Examen');
 const Pago = require('./Pago');
 const Ingreso = require('./Ingreso');
+const IngresoComprobante = require('./IngresoComprobante');
 const CategoriaEgreso = require('./CategoriaEgreso');
 const Egreso = require('./Egreso');
 const Documento = require('./Documento');
@@ -13,6 +14,7 @@ const ClasePractica = require('./ClasePractica');
 const ClasePracticaRealizacion = require('./ClasePracticaRealizacion');
 const BloqueoAgenda = require('./BloqueoAgenda');
 const ColacionAgenda = require('./ColacionAgenda');
+const ColacionInstructor = require('./ColacionInstructor');
 
 // Relaciones
 Instructor.hasMany(Alumno, { foreignKey: 'instructor_id', as: 'alumnos' });
@@ -26,6 +28,7 @@ Pago.belongsTo(Alumno, { foreignKey: 'alumno_id', as: 'alumno' });
 
 Pago.hasOne(Ingreso, { foreignKey: 'pago_id', as: 'ingreso' });
 Ingreso.belongsTo(Pago, { foreignKey: 'pago_id', as: 'pago' });
+Ingreso.hasOne(IngresoComprobante, { foreignKey: 'ingreso_id', as: 'comprobante', onDelete: 'CASCADE' });
 
 CategoriaEgreso.hasMany(Egreso, { foreignKey: 'categoria_id', as: 'egresos' });
 Egreso.belongsTo(CategoriaEgreso, { foreignKey: 'categoria_id', as: 'categoria' });
@@ -35,6 +38,7 @@ ClasePractica.belongsTo(Alumno, { foreignKey: 'alumno_id', as: 'alumno', onDelet
 ClasePractica.hasOne(ClasePracticaRealizacion, { foreignKey: 'clase_id', as: 'realizacion', onDelete: 'CASCADE' });
 BloqueoAgenda.belongsTo(Instructor, { foreignKey: 'instructor_id', as: 'instructor', onDelete: 'CASCADE' });
 ColacionAgenda.belongsTo(Instructor, { foreignKey: 'instructor_id', as: 'instructor', onDelete: 'CASCADE' });
+ColacionInstructor.belongsTo(Instructor, { foreignKey: 'instructor_id', as: 'instructor', onDelete: 'CASCADE' });
 
 module.exports = {
   sequelize,
@@ -44,6 +48,7 @@ module.exports = {
   Examen,
   Pago,
   Ingreso,
+  IngresoComprobante,
   CategoriaEgreso,
   Egreso,
   Documento,
@@ -52,4 +57,5 @@ module.exports = {
   ClasePracticaRealizacion,
   BloqueoAgenda,
   ColacionAgenda,
+  ColacionInstructor,
 };

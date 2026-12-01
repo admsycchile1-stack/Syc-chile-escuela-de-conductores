@@ -57,7 +57,7 @@ app.use(express.urlencoded({ extended: true }));
 
 // Serve uploaded files
 app.use('/escuela_de_conductores', express.static(path.join(__dirname, '../escuela_de_conductores')));
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+app.use('/uploads', express.static(path.join(__dirname, '../uploads'), { dotfiles: 'ignore' }));
 
 // Routes
 app.use('/api/auth', authRoutes);

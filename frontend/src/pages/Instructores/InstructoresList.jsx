@@ -2,8 +2,12 @@ import React, { useState, useEffect } from 'react';
 import api from '../../api/axios';
 import Modal from '../../components/common/Modal';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
-import { HiOutlinePlus, HiOutlinePencil, HiOutlineTrash, HiOutlineUserGroup } from 'react-icons/hi';
+import { HiOutlinePlus, HiOutlinePencil, HiOutlineTrash, HiOutlineUserGroup, HiOutlineClock } from 'react-icons/hi';
 import { formatRut } from '../../utils/formatters';
+
+const defaultLunch = { inicio: '13:30', termino: '14:00' };
+const newInstructor = { nombre: '', rut: '', colacion_predeterminada: defaultLunch };
+const displayLunch = (lunch = defaultLunch) => ({ inicio: lunch.inicio.slice(0, 5), termino: lunch.termino.slice(0, 5) });
 
 const InstructoresList = () => {
   const [instructores, setInstructores] = useState([]);
@@ -11,7 +15,7 @@ const InstructoresList = () => {
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
-  const [form, setForm] = useState({ nombre: '', rut: '' });
+  const [form, setForm] = useState(newInstructor);
   const [error, setError] = useState('');
 
   const fetch = async () => {
@@ -29,14 +33,15 @@ const InstructoresList = () => {
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ nombre: '', rut: '' });
+    setForm(newInstructor);
     setError('');
     setShowModal(true);
   };
 
   const openEdit = (inst) => {
     setEditing(inst);
-    setForm({ nombre: inst.nombre, rut: inst.rut ? formatRut(inst.rut) : '' });
+    setForm({ nombre: inst.nombre, rut: inst.rut ? formatRut(inst.rut) : '',
+      colacion_predeterminada: displayLunch(inst.colacion_predeterminada) });
     setError('');
     setShowModal(true);
   };
@@ -44,6 +49,10 @@ const InstructoresList = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    if (form.colacion_predeterminada.termino <= form.colacion_predeterminada.inicio) {
+      setError('El término de la colación debe ser posterior a su inicio.');
+      return;
+    }
     try {
       if (editing) {
         await api.put(`/instructores/${editing.id}`, form);
@@ -104,7 +113,7 @@ const InstructoresList = () => {
                   </div>
                 </div>
                 <div className="flex gap-1">
-                  <button onClick={() => openEdit(inst)}
+                  <button onClick={() => openEdit(inst)} aria-label={'Editar instructor ' + inst.nombre}
                     className="p-2 rounded-lg text-dark-400 hover:text-amber-800 hover:bg-amber-500/10 transition-all">
                     <HiOutlinePencil />
                   </button>
@@ -114,6 +123,12 @@ const InstructoresList = () => {
                   </button>
                 </div>
               </div>
+              <p className="mt-4 flex items-center gap-2 text-sm text-dark-400">
+                <HiOutlineClock aria-hidden="true" /> Colación habitual
+                <strong className="text-dark-50">
+                  {displayLunch(inst.colacion_predeterminada).inicio}–{displayLunch(inst.colacion_predeterminada).termino}
+                </strong>
+              </p>
             </div>
           ))}
         </div>
@@ -135,6 +150,19 @@ const InstructoresList = () => {
             <input type="text" value={form.rut} onChange={(e) => setForm({ ...form, rut: formatRut(e.target.value) })}
               className="input-field" placeholder="12.345.678-9" required />
           </div>
+          <fieldset className="space-y-2">
+            <legend className="label-field">Colación predeterminada</legend>
+            <p className="text-xs text-dark-400">Se aplica desde esta semana, excepto cuando ajustes la colación de una semana en la agenda.</p>
+            <div className="grid grid-cols-2 gap-3">
+              {[['inicio', 'Inicio'], ['termino', 'Término']].map(([key, label]) => (
+                <label key={key}><span className="label-field">{label}</span>
+                  <input type="time" className="input-field" required value={form.colacion_predeterminada[key]}
+                    onChange={(event) => setForm({ ...form,
+                      colacion_predeterminada: { ...form.colacion_predeterminada, [key]: event.target.value } })} />
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <div className="flex gap-3 pt-4 border-t border-dark-700/50">
             <button type="button" onClick={() => setShowModal(false)} className="btn-secondary flex-1">Cancelar</button>
             <button type="submit" className="btn-primary flex-1">{editing ? 'Guardar' : 'Crear'}</button>

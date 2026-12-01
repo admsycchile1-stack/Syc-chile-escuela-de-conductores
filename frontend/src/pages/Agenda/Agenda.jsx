@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  HiOutlineCalendar, HiOutlineChartBar, HiOutlineChevronLeft, HiOutlineChevronRight, HiOutlineDownload, HiOutlineLockClosed,
+  HiOutlineCalendar, HiOutlineChartBar, HiOutlineChevronLeft, HiOutlineChevronRight, HiOutlineDotsVertical, HiOutlineDownload, HiOutlineLockClosed,
   HiOutlinePencil, HiOutlinePlus,
 } from 'react-icons/hi';
 import api from '../../api/axios';
@@ -53,12 +53,17 @@ const DayColumn = ({ date, period, classes, blocks, lunch, today, active, canBoo
           {block.motivo && <small title={block.motivo}>{block.motivo}</small>}
         </button>
       ) : session ? (
-        <button type="button" className="agenda-session" key={session.id} onClick={() => onOpen(session)}
-          aria-label={'Ver clase de ' + session.alumno.nombre + ', ' + weekday(date) + ' a las ' + start}>
-          <span className="agenda-session-time">{start}–{session.termino.slice(0, 5)}</span>
-          <strong>{session.alumno.nombre}</strong>
-          <span className="agenda-session-blocks">{blockLabel(session.bloques)}{session.realizada && ' · Realizada'}</span>
-        </button>
+        <div className="agenda-session-card" key={session.id}>
+          <button type="button" className="agenda-session" onClick={() => onOpen(session)}
+            aria-label={'Ver clase de ' + session.alumno.nombre + ', ' + weekday(date) + ' a las ' + start}>
+            <span className="agenda-session-time">{start}–{session.termino.slice(0, 5)}</span>
+            <strong>{session.alumno.nombre}</strong>
+            <span className="agenda-session-blocks">{blockLabel(session.bloques)}{session.realizada && ' · Realizada'}</span>
+          </button>
+          <button type="button" className="agenda-session-options" onClick={() => onOpen(session)}
+            aria-label={'Opciones del horario de ' + session.alumno.nombre + ', ' + weekday(date) + ' a las ' + start}
+            title="Editar, mover o eliminar horario"><HiOutlineDotsVertical aria-hidden="true" /></button>
+        </div>
       ) : (
         <button type="button" className="agenda-slot" key={start} disabled={!canBook} onClick={() => onOpen(available)}
           aria-label={'Agendar el ' + weekday(date) + ' a las ' + start}>
@@ -143,14 +148,15 @@ const Agenda = () => {
     else await api.post('/agenda', data);
     moveTo(data.sesiones[0].fecha);
     setSelectedInstructor(String(data.instructor_id));
-    setNotice(booking.id ? 'Clase actualizada.' : data.sesiones.length === 1 ? 'Clase agendada.' : data.sesiones.length + ' clases agendadas.');
+    setNotice(booking.moveOnly ? 'Horario movido.' : booking.id ? 'Clase actualizada.' :
+      data.sesiones.length === 1 ? 'Clase agendada.' : data.sesiones.length + ' clases agendadas.');
     setReload((current) => current + 1);
     setBooking(null);
   };
 
-  const remove = async () => {
-    await api.delete('/agenda/' + booking.id);
-    setNotice('Clase cancelada.');
+  const remove = async (id = booking.id, fromDetails = false) => {
+    await api.delete('/agenda/' + id);
+    setNotice(fromDetails ? 'Horario eliminado.' : 'Clase cancelada.');
     setReload((current) => current + 1);
     setBooking(null);
   };
@@ -315,8 +321,9 @@ const Agenda = () => {
       {selectedSession && <SessionDetails session={selectedSession}
         instructor={options?.instructores.find(({ id }) => id === selectedSession.instructor_id)?.nombre}
         onRealization={markRealization}
-        onClose={() => setSelectedSession(null)} onEdit={() => {
-          setBooking(selectedSession);
+        onDelete={() => remove(selectedSession.id, true)}
+        onClose={() => setSelectedSession(null)} onEdit={(moveOnly) => {
+          setBooking({ ...selectedSession, moveOnly });
           setSelectedSession(null);
         }} />}
       {booking && <BookingDialog booking={booking} selectedInstructor={selectedInstructor} days={days}

@@ -39,27 +39,7 @@
 .students-receipt { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; }
 .students-receipt:hover { text-decoration: underline; }
 .students-receipt svg { flex-shrink: 0; }
-.student-file-drop {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 11px;
-  border: 1px dashed #9cae9f;
-  border-radius: 7px;
-  background: #f5f8f1;
-  color: #244b3c;
-  cursor: pointer;
-  font-size: .78rem;
-  font-weight: 650;
-  line-height: 1.35;
-}
-.student-file-drop > :not(input) { pointer-events: none; }
-.student-file-drop > svg { flex: 0 0 16px; height: 16px; }
-.student-file-drop > span { overflow-wrap: anywhere; }
-.student-file-drop:hover, .student-file-drop.is-dragging { border-color: #396a53; background: #e2eee1; }
-.student-file-drop:focus-within { outline: 2px solid #367357; outline-offset: 2px; }
-.student-file-drop:has(input:disabled) { cursor: wait; opacity: .7; }
 .student-upload-error { margin-top: 5px; color: #8b2727; font-size: .8rem; }
 .student-payments:target { scroll-margin-top: 16px; }
-.student-payments .student-file-drop { min-width: 150px; }
+.student-payments .file-drop { min-width: 150px; }
 .student-payments th, .student-payments .table-cell:first-child { white-space: nowrap; }

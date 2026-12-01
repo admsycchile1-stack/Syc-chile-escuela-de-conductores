@@ -5,7 +5,7 @@ import Modal from '../../components/common/Modal';
 import StatusBadge from '../../components/common/StatusBadge';
 import { formatDate, formatCurrency, formatNumberInput, parseNumberInput } from '../../utils/formatters';
 import { buildFileUrl } from '../../utils/urls';
-import StudentFileDrop from './StudentFileDrop';
+import FileDrop from '../../components/common/FileDrop';
 import ContractDialog from './ContractDialog';
 import { paymentMethods, paymentMethodLabel } from './paymentMethods';
 import './alumnos.css';
@@ -282,7 +282,7 @@ const AlumnoDetail = () => {
               ) : (
                 <span className="text-dark-500 text-sm block mb-2">No subida</span>
               )}
-              <StudentFileDrop label="Subir cédula" maxSizeMB={50} busy={uploads.cedula?.busy}
+              <FileDrop label="Subir cédula" maxSizeMB={50} busy={uploads.cedula?.busy}
                 onFile={(file) => handleDocumentoUpload('cedula', file)} />
               {uploads.cedula?.error && <p className="student-upload-error" role="alert">{uploads.cedula.error}</p>}
             </div>
@@ -310,7 +310,7 @@ const AlumnoDetail = () => {
               ) : (
                 <span className="text-dark-500 text-sm block mb-2">No subido</span>
               )}
-              <StudentFileDrop label="Subir contrato" maxSizeMB={50} busy={uploads.contrato?.busy}
+              <FileDrop label="Subir contrato" maxSizeMB={50} busy={uploads.contrato?.busy}
                 onFile={(file) => handleDocumentoUpload('contrato', file)} />
               {uploads.contrato?.error && <p className="student-upload-error" role="alert">{uploads.contrato.error}</p>}
               <button type="button" className="btn-secondary text-xs mt-2" onClick={() => setShowContract(true)}>
@@ -409,7 +409,7 @@ const AlumnoDetail = () => {
                         <a href={buildFileUrl(pago.comprobante_url)} target="_blank" rel="noopener noreferrer"
                           className="text-primary-400 hover:text-primary-300 text-sm">Ver comprobante</a>
                       ) : (
-                        <StudentFileDrop label={'Adjuntar comprobante del pago del ' + formatDate(pago.fecha)} allowEmail
+                        <FileDrop label={'Adjuntar comprobante del pago del ' + formatDate(pago.fecha)} allowEmail
                           busy={uploads[pago.id]?.busy} onFile={(file) => handleReceiptUpload(pago.id, file)} />
                       )}
                       {uploads[pago.id]?.error && <p className="student-upload-error" role="alert">{uploads[pago.id].error}</p>}
@@ -457,7 +457,7 @@ const AlumnoDetail = () => {
           </div>
           <div>
             <label className="label-field">Comprobante</label>
-            <StudentFileDrop label="Seleccionar comprobante" file={comprobanteFile} allowEmail
+            <FileDrop label="Seleccionar comprobante" file={comprobanteFile} allowEmail
               onFile={setComprobanteFile} busy={savingPayment} />
           </div>
           <div className="flex gap-3 pt-4 border-t border-dark-700/50">

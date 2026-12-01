@@ -11,6 +11,7 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
   const nextKey = useRef(1);
   const titleId = useId();
   const editing = Boolean(booking.id);
+  const moving = Boolean(booking.moveOnly);
   const [student, setStudent] = useState(String(booking.alumno_id || ''));
   const [instructor, setInstructor] = useState(String(booking.instructor_id || selectedInstructor));
   const [rows, setRows] = useState(() => [sessionRow(booking, 0)]);
@@ -90,8 +91,9 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
     }}>
       <header className="agenda-dialog-header">
         <div>
-          <h2 id={titleId}>{editing ? 'Editar clase' : 'Agendar clases'}</h2>
-          <p>Cada bloque dura 45 minutos. Los bloques del mismo día son seguidos.</p>
+          <h2 id={titleId}>{moving ? 'Mover horario' : editing ? 'Editar horario' : 'Agendar clases'}</h2>
+          <p>{moving ? 'Elige la nueva fecha, hora o instructor para esta clase.' :
+            'Cada bloque dura 45 minutos. Los bloques del mismo día son seguidos.'}</p>
         </div>
         <button className="agenda-icon-button" type="button" onClick={onClose} disabled={busy} aria-label="Cerrar"><HiOutlineX /></button>
       </header>
@@ -101,11 +103,11 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
           <div className="agenda-form-people">
             <div>
               <label className="label-field" htmlFor="agenda-student">Alumno</label>
-              {options.alumnos.length > 12 && (
+              {!moving && options.alumnos.length > 12 && (
                 <input className="input-field mb-2" type="search" value={search} onChange={(event) => setSearch(event.target.value)}
                   placeholder="Buscar por nombre o RUT" aria-label="Buscar alumno por nombre o RUT" />
               )}
-              <select className="select-field" id="agenda-student" required value={student} onChange={(event) => setStudent(event.target.value)}>
+              <select className="select-field" id="agenda-student" required value={student} disabled={moving} onChange={(event) => setStudent(event.target.value)}>
                 <option value="">Selecciona un alumno</option>
                 {students.map(({ id, nombre, rut }) => <option key={id} value={id}>{nombre}{rut ? ' (' + rut + ')' : ''}</option>)}
               </select>
@@ -136,7 +138,7 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
                   onChange={(event) => changeRow(key, 'fecha', event.target.value)} /></label>
                 <label><span className="label-field">Inicio</span><input type="time" className="input-field" required value={inicio}
                   onChange={(event) => changeRow(key, 'inicio', event.target.value)} /></label>
-                <label><span className="label-field">Bloques</span><input type="number" className="input-field" required min="1" max="31" value={bloques}
+                <label><span className="label-field">Bloques</span><input type="number" className="input-field" required min="1" max="31" value={bloques} readOnly={moving}
                   onChange={(event) => changeRow(key, 'bloques', event.target.value)} /></label>
                 <p className="agenda-end"><span className="label-field">Término</span><output>{endTime(inicio, bloques) || '—'}</output></p>
                 <button type="button" className="agenda-icon-button" aria-label={'Quitar día ' + (index + 1)} disabled={rows.length === 1}
@@ -151,7 +153,7 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
           )}
         </fieldset>
         <footer className="agenda-dialog-footer">
-          {editing ? (
+          {editing && !moving ? (
             confirmDelete ? (
               <button type="button" className="btn-danger" onClick={remove} disabled={busy}>Confirmar cancelación</button>
             ) : (
@@ -162,7 +164,8 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
           ) : (
             <p>{blockLabel(total)} · {total * 45} min</p>
           )}
-          <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Procesando…' : 'Guardar ' + (editing ? 'cambios' : 'clases')}</button>
+          <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Procesando…' :
+            moving ? 'Mover horario' : 'Guardar ' + (editing ? 'cambios' : 'clases')}</button>
         </footer>
       </form>
     </dialog>

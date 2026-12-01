@@ -7,7 +7,7 @@ const STORAGE_ROOTS = {
   uploads: path.join(__dirname, '../../uploads'),
 };
 
-const createStorage = (rootKey, folder) => {
+const createStorage = (rootKey, folder, prefix = folder) => {
   const uploadPath = path.join(STORAGE_ROOTS[rootKey], folder);
   if (!fs.existsSync(uploadPath)) {
     fs.mkdirSync(uploadPath, { recursive: true });
@@ -20,7 +20,7 @@ const createStorage = (rootKey, folder) => {
     filename: (req, file, cb) => {
       const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
       const ext = path.extname(file.originalname);
-      cb(null, `${folder}-${uniqueSuffix}${ext}`);
+      cb(null, `${prefix}-${uniqueSuffix}${ext}`);
     },
   });
 };
@@ -64,6 +64,28 @@ const uploadEgreso = multer({
   limits: { fileSize: 10 * 1024 * 1024 },
 });
 
+const ingresoReceiptFolder = '.ingresos';
+const ingresoReceiptDirectory = path.join(STORAGE_ROOTS.uploads, ingresoReceiptFolder);
+const receiptMimeTypes = new Map([
+  ['.pdf', 'application/pdf'],
+  ['.jpg', 'image/jpeg'], ['.jpeg', 'image/jpeg'], ['.png', 'image/png'],
+  ['.gif', 'image/gif'], ['.webp', 'image/webp'],
+  ['.msg', 'application/vnd.ms-outlook'], ['.eml', 'message/rfc822'],
+]);
+
+const uploadIngreso = multer({
+  // Keep receipts in the uploads volume, outside Express's static file serving.
+  storage: createStorage('uploads', ingresoReceiptFolder, 'ingreso'),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (req, file, callback) => {
+    const type = receiptMimeTypes.get(path.extname(file.originalname).toLowerCase());
+    if (!type || ![type, 'application/octet-stream'].includes(file.mimetype)) {
+      return callback(Object.assign(new Error('Adjunta un PDF, una imagen o un correo de Outlook (.msg o .eml).'), { status: 400 }));
+    }
+    return callback(null, true);
+  },
+});
+
 const uploadDocumento = multer({
   storage: createStorage('uploads', 'documentos'),
   fileFilter,
@@ -79,6 +101,8 @@ const uploadParticipanteFile = multer({
 module.exports = {
   uploadComprobante,
   uploadEgreso,
+  uploadIngreso,
+  ingresoReceiptDirectory,
   uploadDocumento,
   uploadParticipanteFile,
 };

@@ -65,8 +65,8 @@ const LunchDialog = ({ instructor, days, lunch, onClose, onSave }) => {
         </fieldset>
         <footer className="agenda-dialog-footer">
           <button type="button" className="btn-secondary" disabled={busy} onClick={() => {
-            setStart('13:30');
-            setEnd('14:00');
+            setStart(lunch.predeterminada.inicio.slice(0, 5));
+            setEnd(lunch.predeterminada.termino.slice(0, 5));
             setError('');
           }}>Usar horario habitual</button>
           <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar colación'}</button>

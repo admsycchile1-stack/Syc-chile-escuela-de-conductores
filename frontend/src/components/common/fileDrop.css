@@ -1,0 +1,21 @@
+.file-drop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border: 1px dashed #9cae9f;
+  border-radius: 7px;
+  background: #f5f8f1;
+  color: #244b3c;
+  cursor: pointer;
+  font-size: .78rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.file-drop > :not(input) { pointer-events: none; }
+.file-drop > svg { flex: 0 0 16px; height: 16px; }
+.file-drop > span { overflow-wrap: anywhere; }
+.file-drop:hover, .file-drop.is-dragging { border-color: #396a53; background: #e2eee1; }
+.file-drop:focus-within { outline: 2px solid #367357; outline-offset: 2px; }
+.file-drop:has(input:disabled) { cursor: wait; opacity: .7; }
+.file-drop-error { margin-top: 5px; color: #8b2727; font-size: .8rem; }

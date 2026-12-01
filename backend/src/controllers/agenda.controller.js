@@ -1,15 +1,9 @@
 const { Op, Transaction, UniqueConstraintError, fn, col, literal } = require('sequelize');
 const { sequelize, Alumno, Instructor, ClasePractica, ClasePracticaRealizacion, BloqueoAgenda, ColacionAgenda } = require('../models');
 
-const defaultBreak = { inicio: '13:30:00', termino: '14:00:00' };
-const chileanDateFormat = new Intl.DateTimeFormat('es-CL', {
-  timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit',
-});
-
-const todayInChile = () => {
-  const parts = Object.fromEntries(chileanDateFormat.formatToParts(new Date()).map(({ type, value }) => [type, value]));
-  return parts.year + '-' + parts.month + '-' + parts.day;
-};
+const {
+  defaultBreak, todayInChile, mondayForDate, validTime, sameBreak, overlappingTime, breakTimes, instructorBreak, instructorBreaks,
+} = require('../utils/colaciones');
 
 class AgendaError extends Error {
   constructor(status, message) {
@@ -32,8 +26,6 @@ const readId = (value) => {
 const toTime = (minutes) => [
   Math.floor(minutes / 60), minutes % 60, 0,
 ].map((value) => String(value).padStart(2, '0')).join(':');
-
-const validTime = (value) => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 
 const parseSession = (session) => {
   const { fecha, inicio, bloques } = session || {};
@@ -78,17 +70,6 @@ const weeklyWhere = ({ semana, instructor_id }) => {
   return { instructor_id: instructor, fecha: { [Op.between]: [semana, end] } };
 };
 
-const mondayForDate = (value) => {
-  const date = readDate(value);
-  date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
-  return date.toISOString().slice(0, 10);
-};
-
-const overlappingTime = ({ inicio, termino }) => ({
-  inicio: { [Op.lt]: termino },
-  termino: { [Op.gt]: inicio },
-});
-
 const list = async (req, res) => {
   try {
     const sessions = await ClasePractica.findAll({
@@ -121,9 +102,11 @@ const getBreak = async (req, res) => {
   try {
     const { semana, instructor_id } = req.query;
     const { instructor } = weeklyScope(semana, instructor_id);
-    const existing = await ColacionAgenda.findOne({ where: { instructor_id: instructor, semana } });
-    const { inicio, termino } = existing || defaultBreak;
-    return res.json({ inicio, termino });
+    const [existing, predeterminada] = await Promise.all([
+      ColacionAgenda.findOne({ where: { instructor_id: instructor, semana } }),
+      instructorBreak(instructor, semana),
+    ]);
+    return res.json({ ...breakTimes(existing || predeterminada), predeterminada });
   } catch (error) {
     return replyError(res, error);
   }
@@ -137,7 +120,7 @@ const updateBreak = async (req, res) => {
       throw new AgendaError(400, 'La hora de término de la colación debe ser posterior a la de inicio.');
     }
     const lunch = { inicio: inicio + ':00', termino: termino + ':00' };
-    await sequelize.transaction({ isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED }, async (transaction) => {
+    const predeterminada = await sequelize.transaction({ isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED }, async (transaction) => {
       const record = await Instructor.findByPk(instructor, { transaction, lock: transaction.LOCK.UPDATE, attributes: ['id'] });
       if (!record) throw new AgendaError(404, 'El instructor ya no existe.');
       const booked = await ClasePractica.findOne({
@@ -150,13 +133,15 @@ const updateBreak = async (req, res) => {
           + booked.inicio.slice(0, 5) + ' a ' + booked.termino.slice(0, 5) + '. Reprograma esa clase primero.');
       }
       const where = { instructor_id: instructor, semana };
-      if (lunch.inicio === defaultBreak.inicio && lunch.termino === defaultBreak.termino) {
+      const base = await instructorBreak(instructor, semana, transaction);
+      if (sameBreak(lunch, base)) {
         await ColacionAgenda.destroy({ where, transaction });
       } else {
         await ColacionAgenda.upsert({ ...where, ...lunch }, { transaction });
       }
+      return base;
     });
-    return res.json(lunch);
+    return res.json({ ...lunch, predeterminada });
   } catch (error) {
     return replyError(res, error);
   }
@@ -187,12 +172,15 @@ const exportSchedule = async (req, res) => {
         raw: true,
       }),
     ]);
+    const weeks = [...new Set(sessions.map(({ fecha }) => mondayForDate(fecha)))];
+    const resolvedLunches = await instructorBreaks(instructorId, weeks);
+    for (const lunch of lunches) resolvedLunches.set(lunch.semana, breakTimes(lunch));
     return res.json({
       instructor: instructor.nombre,
       clases: sessions.map(({ fecha, inicio, termino, bloques, alumno }) =>
         ({ fecha, inicio, termino, bloques, alumno: alumno.nombre })),
       colacion_habitual: defaultBreak,
-      colaciones: Object.fromEntries(lunches.map(({ semana, inicio, termino }) => [semana, { inicio, termino }])),
+      colaciones: Object.fromEntries(resolvedLunches),
     });
   } catch (error) {
     return replyError(res, error);
@@ -292,10 +280,13 @@ const save = async (body, id) => {
     }
 
     const weeks = entries.map(({ fecha }) => mondayForDate(fecha));
-    const breaks = await ColacionAgenda.findAll({ where: { instructor_id, semana: { [Op.in]: weeks } }, transaction });
+    const [breaks, defaults] = await Promise.all([
+      ColacionAgenda.findAll({ where: { instructor_id, semana: { [Op.in]: weeks } }, transaction }),
+      instructorBreaks(instructor_id, [...new Set(weeks)], transaction),
+    ]);
     const breaksByWeek = new Map(breaks.map((lunch) => [lunch.semana, lunch]));
     for (const [index, entry] of entries.entries()) {
-      const lunch = breaksByWeek.get(weeks[index]) || defaultBreak;
+      const lunch = breaksByWeek.get(weeks[index]) || defaults.get(weeks[index]);
       if (entry.inicio < lunch.termino && entry.termino > lunch.inicio) {
         throw new AgendaError(400, 'La clase del ' + entry.fecha + ' se cruza con la colación ('
           + lunch.inicio.slice(0, 5) + ' a ' + lunch.termino.slice(0, 5) + ').');

@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { HiOutlineUpload } from 'react-icons/hi';
+import './fileDrop.css';
 
 const documentExtensions = ['.pdf', '.jpg', '.jpeg', '.png', '.gif', '.webp'];
 const receiptExtensions = [...documentExtensions, '.msg', '.eml'];
 
-const StudentFileDrop = ({ label, onFile, file, busy = false, maxSizeMB = 10, allowEmail = false }) => {
+const FileDrop = ({ label, onFile, file, busy = false, maxSizeMB = 10, allowEmail = false }) => {
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState('');
   const extensions = allowEmail ? receiptExtensions : documentExtensions;
@@ -27,7 +28,7 @@ const StudentFileDrop = ({ label, onFile, file, busy = false, maxSizeMB = 10, al
 
   return (
     <div>
-      <label className={'student-file-drop' + (dragging ? ' is-dragging' : '')}
+      <label className={'file-drop' + (dragging ? ' is-dragging' : '')}
         onDragOver={(event) => {
           if (!event.dataTransfer.types.includes('Files')) return;
           event.preventDefault();
@@ -52,9 +53,9 @@ const StudentFileDrop = ({ label, onFile, file, busy = false, maxSizeMB = 10, al
         setError('');
         onFile(null);
       }} disabled={busy}>Quitar archivo</button>}
-      {error && <p className="student-upload-error" role="alert">{error}</p>}
+      {error && <p className="file-drop-error" role="alert">{error}</p>}
     </div>
   );
 };
 
-export default StudentFileDrop;
+export default FileDrop;

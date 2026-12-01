@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import api from '../../api/axios';
 import Modal from '../../components/common/Modal';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
+import FileDrop from '../../components/common/FileDrop';
 import { formatDate, formatCurrency, formatNumberInput, parseNumberInput } from '../../utils/formatters';
 import { HiOutlinePlus, HiOutlineTrash, HiOutlineCash, HiOutlineFilter } from 'react-icons/hi';
 
@@ -13,6 +14,9 @@ const Ingresos = () => {
   const [form, setForm] = useState({ monto: '', fecha: '', descripcion: '' });
   const [filterTipo, setFilterTipo] = useState('');
   const [error, setError] = useState('');
+  const [receipt, setReceipt] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
 
   const fetchIngresos = async () => {
     try {
@@ -46,17 +50,48 @@ const Ingresos = () => {
 
   const total = ingresos.reduce((sum, i) => sum + parseFloat(i.monto || 0), 0);
 
+  const closeForm = () => {
+    if (saving) return;
+    setShowModal(false);
+    setReceipt(null);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setSaving(true);
     try {
-      const data = { ...form, monto: parseNumberInput(form.monto) };
+      const data = new FormData();
+      data.append('monto', parseNumberInput(form.monto));
+      data.append('fecha', form.fecha);
+      data.append('descripcion', form.descripcion);
+      if (receipt) data.append('comprobante', receipt);
       await api.post('/ingresos', data);
       setShowModal(false);
       setForm({ monto: '', fecha: '', descripcion: '' });
+      setReceipt(null);
       fetchIngresos();
     } catch (err) {
       setError(err.response?.data?.error || 'Error al crear ingreso');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const downloadReceipt = async (ingreso) => {
+    setDownloadError('');
+    try {
+      const { data } = await api.get('/ingresos/' + ingreso.id + '/comprobante', { responseType: 'blob' });
+      const url = URL.createObjectURL(data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = ingreso.comprobante.nombre;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setDownloadError('No se pudo descargar el comprobante. Intenta de nuevo.');
     }
   };
 
@@ -94,6 +129,7 @@ const Ingresos = () => {
         </div>
       </div>
 
+      {downloadError && <p className="text-sm text-red-800" role="alert">{downloadError}</p>}
       {loading ? (
         <div className="flex justify-center py-12">
           <div className="w-10 h-10 border-4 border-primary-500/30 border-t-primary-500 rounded-full animate-spin" />
@@ -113,6 +149,7 @@ const Ingresos = () => {
                   <th className="table-header">Monto</th>
                   <th className="table-header">Descripción</th>
                   <th className="table-header">Tipo</th>
+                  <th className="table-header">Comprobante</th>
                   <th className="table-header text-right">Acciones</th>
                 </tr>
               </thead>
@@ -131,9 +168,15 @@ const Ingresos = () => {
                         {ingreso.tipo === 'automatico' ? 'Automático' : 'Manual'}
                       </span>
                     </td>
+                    <td className="table-cell">
+                      {ingreso.comprobante ? (
+                        <button type="button" className="text-primary-600 font-semibold underline whitespace-nowrap"
+                          onClick={() => downloadReceipt(ingreso)}>Descargar comprobante</button>
+                      ) : <span className="text-dark-500">—</span>}
+                    </td>
                     <td className="table-cell text-right">
                       {ingreso.tipo === 'manual' ? (
-                        <button onClick={() => setDeleteConfirm(ingreso)}
+                        <button onClick={() => setDeleteConfirm(ingreso)} aria-label="Eliminar ingreso"
                           className="p-2 rounded-lg text-dark-400 hover:text-red-800 hover:bg-red-500/10 transition-all">
                           <HiOutlineTrash />
                         </button>
@@ -149,29 +192,33 @@ const Ingresos = () => {
         </div>
       )}
 
-      <Modal isOpen={showModal} onClose={() => setShowModal(false)} title="Nuevo Ingreso Manual">
+      <Modal isOpen={showModal} onClose={closeForm} title="Nuevo Ingreso Manual">
         {error && (
-          <div className="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-800 text-sm">{error}</div>
+          <div className="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-800 text-sm" role="alert">{error}</div>
         )}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="label-field">Monto *</label>
-            <input type="text" value={form.monto} onChange={(e) => setForm({ ...form, monto: formatNumberInput(e.target.value) })}
+            <label className="label-field" htmlFor="ingreso-monto">Monto *</label>
+            <input id="ingreso-monto" type="text" value={form.monto} onChange={(e) => setForm({ ...form, monto: formatNumberInput(e.target.value) })}
               className="input-field" required placeholder="1.000" />
           </div>
           <div>
-            <label className="label-field">Fecha *</label>
-            <input type="date" value={form.fecha} onChange={(e) => setForm({ ...form, fecha: e.target.value })}
+            <label className="label-field" htmlFor="ingreso-fecha">Fecha *</label>
+            <input id="ingreso-fecha" type="date" value={form.fecha} onChange={(e) => setForm({ ...form, fecha: e.target.value })}
               className="input-field" required />
           </div>
           <div>
-            <label className="label-field">Descripción</label>
-            <input type="text" value={form.descripcion} onChange={(e) => setForm({ ...form, descripcion: e.target.value })}
+            <label className="label-field" htmlFor="ingreso-descripcion">Descripción</label>
+            <input id="ingreso-descripcion" type="text" value={form.descripcion} onChange={(e) => setForm({ ...form, descripcion: e.target.value })}
               className="input-field" placeholder="Descripción del ingreso" />
           </div>
+          <div>
+            <p className="label-field">Comprobante (opcional)</p>
+            <FileDrop label="Adjuntar comprobante" file={receipt} onFile={setReceipt} busy={saving} allowEmail />
+          </div>
           <div className="flex gap-3 pt-4 border-t border-dark-700/50">
-            <button type="button" onClick={() => setShowModal(false)} className="btn-secondary flex-1">Cancelar</button>
-            <button type="submit" className="btn-success flex-1">Registrar Ingreso</button>
+            <button type="button" onClick={closeForm} disabled={saving} className="btn-secondary flex-1">Cancelar</button>
+            <button type="submit" disabled={saving} className="btn-success flex-1">{saving ? 'Guardando…' : 'Registrar Ingreso'}</button>
           </div>
         </form>
       </Modal>
