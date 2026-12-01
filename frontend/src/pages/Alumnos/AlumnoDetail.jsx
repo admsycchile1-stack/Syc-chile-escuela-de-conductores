@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate } from 'react-router-dom';
 import api from '../../api/axios';
 import Modal from '../../components/common/Modal';
 import StatusBadge from '../../components/common/StatusBadge';
@@ -183,6 +183,9 @@ const AlumnoDetail = () => {
           <p className="text-dark-400 font-mono mt-1">{alumno.rut}</p>
         </div>
         <StatusBadge status={alumno.estado} />
+        <Link to={'/agenda?alumno=' + alumno.id} className="btn-secondary inline-flex items-center gap-2">
+          <HiOutlineCalendar aria-hidden="true" /> Agendar clases
+        </Link>
       </div>
 
       {/* Info Grid */}

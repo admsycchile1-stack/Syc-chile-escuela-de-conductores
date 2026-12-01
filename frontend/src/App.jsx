@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import Layout from './components/Layout/Layout';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
+import Agenda from './pages/Agenda/Agenda';
 import AlumnosList from './pages/Alumnos/AlumnosList';
 import AlumnoDetail from './pages/Alumnos/AlumnoDetail';
 import InstructoresList from './pages/Instructores/InstructoresList';
@@ -51,6 +52,7 @@ const App = () => {
             }
           >
             <Route index element={<Dashboard />} />
+            <Route path="agenda" element={<Agenda />} />
             <Route path="alumnos" element={<AlumnosList />} />
             <Route path="alumnos/:id" element={<AlumnoDetail />} />
             <Route path="instructores" element={<InstructoresList />} />

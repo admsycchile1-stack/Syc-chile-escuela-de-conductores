@@ -9,6 +9,7 @@ const CategoriaEgreso = require('./CategoriaEgreso');
 const Egreso = require('./Egreso');
 const Documento = require('./Documento');
 const Combustible = require('./Combustible');
+const ClasePractica = require('./ClasePractica');
 
 // Relaciones
 Instructor.hasMany(Alumno, { foreignKey: 'instructor_id', as: 'alumnos' });
@@ -26,6 +27,9 @@ Ingreso.belongsTo(Pago, { foreignKey: 'pago_id', as: 'pago' });
 CategoriaEgreso.hasMany(Egreso, { foreignKey: 'categoria_id', as: 'egresos' });
 Egreso.belongsTo(CategoriaEgreso, { foreignKey: 'categoria_id', as: 'categoria' });
 
+ClasePractica.belongsTo(Instructor, { foreignKey: 'instructor_id', as: 'instructor', onDelete: 'CASCADE' });
+ClasePractica.belongsTo(Alumno, { foreignKey: 'alumno_id', as: 'alumno', onDelete: 'CASCADE' });
+
 module.exports = {
   sequelize,
   Usuario,
@@ -38,4 +42,5 @@ module.exports = {
   Egreso,
   Documento,
   Combustible,
+  ClasePractica,
 };

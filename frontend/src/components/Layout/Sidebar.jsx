@@ -5,13 +5,14 @@ import {
   HiOutlineAcademicCap, HiOutlineUsers, HiOutlineUserGroup, HiOutlineCurrencyDollar,
   HiOutlineDocumentText, HiOutlineChartBar, HiOutlineLogout, HiOutlineHome,
   HiOutlineCash, HiOutlineTrendingDown, HiOutlineTruck, HiOutlineX, HiOutlineChevronDoubleLeft,
-  HiOutlineChevronDoubleRight,
+  HiOutlineChevronDoubleRight, HiOutlineCalendar,
 } from 'react-icons/hi';
 import Brand from './Brand';
 
 export const navigation = [
   { label: 'Escuela', items: [
     { path: '/', label: 'Resumen', icon: HiOutlineHome },
+    { path: '/agenda', label: 'Agenda', icon: HiOutlineCalendar },
     { path: '/alumnos', label: 'Alumnos', icon: HiOutlineAcademicCap },
     { path: '/instructores', label: 'Instructores', icon: HiOutlineUserGroup },
     { path: '/documentos', label: 'Documentos', icon: HiOutlineDocumentText },

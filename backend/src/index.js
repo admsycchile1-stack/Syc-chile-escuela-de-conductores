@@ -19,6 +19,7 @@ const documentosRoutes = require('./routes/documentos.routes');
 const estadisticasRoutes = require('./routes/estadisticas.routes');
 const usuariosRoutes = require('./routes/usuarios.routes');
 const combustibleRoutes = require('./routes/combustible.routes');
+const agendaRoutes = require('./routes/agenda.routes');
 
 const authMiddleware = require('./middleware/auth.middleware');
 
@@ -71,6 +72,7 @@ app.use('/api/documentos', authMiddleware, documentosRoutes);
 app.use('/api/estadisticas', authMiddleware, estadisticasRoutes);
 app.use('/api/usuarios', authMiddleware, usuariosRoutes);
 app.use('/api/combustible', authMiddleware, combustibleRoutes);
+app.use('/api/agenda', authMiddleware, agendaRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {
