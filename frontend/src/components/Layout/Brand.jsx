@@ -1,9 +1,13 @@
 import React from 'react';
 
-const Brand = () => (
+const logoAlt = 'SYC Chile, Escuela de Conductores';
+const logoPath = process.env.PUBLIC_URL;
+
+const Brand = ({ round = false }) => (
   <div className="syc-brand">
-    <span className="syc-brand-mark" aria-hidden="true"><i /><i /></span>
-    <span><strong>SYC Chile</strong><small>Escuela de conductores</small></span>
+    {!round && <img className="syc-brand-wide" src={logoPath + '/syc-logo-horizontal.webp'} alt={logoAlt} />}
+    <img className={round ? 'syc-brand-round' : 'syc-brand-round syc-brand-compact'}
+      src={logoPath + '/syc-logo-redondo.webp'} alt={logoAlt} />
   </div>
 );
 

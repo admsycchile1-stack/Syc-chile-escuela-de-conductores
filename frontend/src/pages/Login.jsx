@@ -31,7 +31,7 @@ const Login = () => {
   return (
     <main className="syc-login">
       <div className="syc-login-main">
-        <Brand />
+        <Brand round />
         <div className="syc-login-form">
           <h1>Iniciar sesión</h1>
           <p>Ingresa al panel de gestión de tu escuela.</p>

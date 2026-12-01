@@ -6,6 +6,7 @@ import StatusBadge from '../../components/common/StatusBadge';
 import { formatDate, formatCurrency, formatNumberInput, parseNumberInput } from '../../utils/formatters';
 import { buildFileUrl } from '../../utils/urls';
 import StudentFileDrop from './StudentFileDrop';
+import ContractDialog from './ContractDialog';
 import { paymentMethods, paymentMethodLabel } from './paymentMethods';
 import './alumnos.css';
 import {
@@ -24,6 +25,7 @@ const AlumnoDetail = () => {
   const [examenes, setExamenes] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showPagoModal, setShowPagoModal] = useState(false);
+  const [showContract, setShowContract] = useState(false);
   const [pagoForm, setPagoForm] = useState({ monto: '', fecha: '', metodo_pago: '' });
   const [comprobanteFile, setComprobanteFile] = useState(null);
   const [pagoError, setPagoError] = useState('');
@@ -311,6 +313,9 @@ const AlumnoDetail = () => {
               <StudentFileDrop label="Subir contrato" maxSizeMB={50} busy={uploads.contrato?.busy}
                 onFile={(file) => handleDocumentoUpload('contrato', file)} />
               {uploads.contrato?.error && <p className="student-upload-error" role="alert">{uploads.contrato.error}</p>}
+              <button type="button" className="btn-secondary text-xs mt-2" onClick={() => setShowContract(true)}>
+                Generar contrato
+              </button>
             </div>
           </div>
         </div>
@@ -404,7 +409,7 @@ const AlumnoDetail = () => {
                         <a href={buildFileUrl(pago.comprobante_url)} target="_blank" rel="noopener noreferrer"
                           className="text-primary-400 hover:text-primary-300 text-sm">Ver comprobante</a>
                       ) : (
-                        <StudentFileDrop label={'Adjuntar comprobante del pago del ' + formatDate(pago.fecha)}
+                        <StudentFileDrop label={'Adjuntar comprobante del pago del ' + formatDate(pago.fecha)} allowEmail
                           busy={uploads[pago.id]?.busy} onFile={(file) => handleReceiptUpload(pago.id, file)} />
                       )}
                       {uploads[pago.id]?.error && <p className="student-upload-error" role="alert">{uploads[pago.id].error}</p>}
@@ -423,6 +428,8 @@ const AlumnoDetail = () => {
           </div>
         )}
       </section>
+
+      {showContract && <ContractDialog alumno={alumno} onClose={() => setShowContract(false)} />}
 
       {/* Payment Modal */}
       <Modal isOpen={showPagoModal} onClose={() => { if (!savingPayment) setShowPagoModal(false); }} title="Registrar Pago">
@@ -450,7 +457,7 @@ const AlumnoDetail = () => {
           </div>
           <div>
             <label className="label-field">Comprobante</label>
-            <StudentFileDrop label="Seleccionar comprobante" file={comprobanteFile}
+            <StudentFileDrop label="Seleccionar comprobante" file={comprobanteFile} allowEmail
               onFile={setComprobanteFile} busy={savingPayment} />
           </div>
           <div className="flex gap-3 pt-4 border-t border-dark-700/50">

@@ -1,20 +1,23 @@
 import React, { useState } from 'react';
 import { HiOutlineUpload } from 'react-icons/hi';
 
-const accept = '.pdf,.jpg,.jpeg,.png,.gif,.webp';
-const extensions = /\.(pdf|jpe?g|png|gif|webp)$/i;
+const documentExtensions = ['.pdf', '.jpg', '.jpeg', '.png', '.gif', '.webp'];
+const receiptExtensions = [...documentExtensions, '.msg', '.eml'];
 
-const StudentFileDrop = ({ label, onFile, file, busy = false, maxSizeMB = 10 }) => {
+const StudentFileDrop = ({ label, onFile, file, busy = false, maxSizeMB = 10, allowEmail = false }) => {
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState('');
+  const extensions = allowEmail ? receiptExtensions : documentExtensions;
 
   const select = (files) => {
     setError('');
     if (busy || !files.length) return;
     if (files.length !== 1) {
       setError('Selecciona un archivo a la vez.');
-    } else if (!extensions.test(files[0].name)) {
-      setError('Selecciona un PDF o una imagen JPG, PNG, GIF o WebP.');
+    } else if (!extensions.some((extension) => files[0].name.toLowerCase().endsWith(extension))) {
+      setError(allowEmail
+        ? 'Selecciona un PDF, una imagen JPG, PNG, GIF o WebP, o un correo de Outlook (.msg o .eml).'
+        : 'Selecciona un PDF o una imagen JPG, PNG, GIF o WebP.');
     } else if (files[0].size > maxSizeMB * 1024 * 1024) {
       setError('El archivo supera el límite de ' + maxSizeMB + ' MB.');
     } else {
@@ -37,7 +40,7 @@ const StudentFileDrop = ({ label, onFile, file, busy = false, maxSizeMB = 10 }) 
           setDragging(false);
           select(event.dataTransfer.files);
         }}>
-        <input className="sr-only" type="file" aria-label={label} accept={accept} disabled={busy}
+        <input className="sr-only" type="file" aria-label={label} accept={extensions.join(',')} disabled={busy}
           onChange={(event) => {
             select(event.currentTarget.files);
             event.currentTarget.value = '';

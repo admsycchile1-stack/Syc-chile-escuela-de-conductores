@@ -10,6 +10,9 @@ const Egreso = require('./Egreso');
 const Documento = require('./Documento');
 const Combustible = require('./Combustible');
 const ClasePractica = require('./ClasePractica');
+const ClasePracticaRealizacion = require('./ClasePracticaRealizacion');
+const BloqueoAgenda = require('./BloqueoAgenda');
+const ColacionAgenda = require('./ColacionAgenda');
 
 // Relaciones
 Instructor.hasMany(Alumno, { foreignKey: 'instructor_id', as: 'alumnos' });
@@ -29,6 +32,9 @@ Egreso.belongsTo(CategoriaEgreso, { foreignKey: 'categoria_id', as: 'categoria' 
 
 ClasePractica.belongsTo(Instructor, { foreignKey: 'instructor_id', as: 'instructor', onDelete: 'CASCADE' });
 ClasePractica.belongsTo(Alumno, { foreignKey: 'alumno_id', as: 'alumno', onDelete: 'CASCADE' });
+ClasePractica.hasOne(ClasePracticaRealizacion, { foreignKey: 'clase_id', as: 'realizacion', onDelete: 'CASCADE' });
+BloqueoAgenda.belongsTo(Instructor, { foreignKey: 'instructor_id', as: 'instructor', onDelete: 'CASCADE' });
+ColacionAgenda.belongsTo(Instructor, { foreignKey: 'instructor_id', as: 'instructor', onDelete: 'CASCADE' });
 
 module.exports = {
   sequelize,
@@ -43,4 +49,7 @@ module.exports = {
   Documento,
   Combustible,
   ClasePractica,
+  ClasePracticaRealizacion,
+  BloqueoAgenda,
+  ColacionAgenda,
 };

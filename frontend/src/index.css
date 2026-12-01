@@ -72,22 +72,10 @@ body {
 }
 .syc-sidebar.is-open { visibility: visible; transform: translateX(0); transition-property: transform; }
 .syc-sidebar-brand { display: flex; align-items: center; justify-content: space-between; padding: 24px 20px 20px; border-bottom: 1px solid #35504a; }
-.syc-brand { display: inline-flex; align-items: center; gap: 11px; }
-.syc-brand strong { display: block; font-family: var(--display); font-size: 29px; font-weight: 700; line-height: .95; }
-.syc-brand small { display: block; margin-top: 5px; font-size: 11px; line-height: 1.2; }
-.syc-brand-mark {
-  display: grid;
-  grid-template-columns: repeat(2, 5px);
-  place-content: center;
-  gap: 5px;
-  width: 42px;
-  height: 42px;
-  flex: 0 0 42px;
-  border-radius: 9px 9px 2px 9px;
-  background: var(--signal);
-}
-.syc-brand-mark i { height: 23px; background: var(--petrol); transform: skew(-20deg); }
-.syc-brand-mark i + i { background: repeating-linear-gradient(var(--petrol) 0 6px, transparent 6px 9px); }
+.syc-brand { display: flex; align-items: center; width: fit-content; min-height: 42px; }
+.syc-brand-wide { display: block; width: 178px; height: auto; }
+.syc-brand-round { display: block; width: 114px; height: auto; }
+.syc-brand-compact { display: none; }
 .syc-nav { flex: 1; padding: 17px 13px; overflow: auto; }
 .syc-nav-group + .syc-nav-group { margin-top: 16px; }
 .syc-nav-group > p { padding: 0 10px 6px; color: #afc1b4; font-size: 11px; font-weight: 700; }
@@ -192,9 +180,10 @@ body {
   .syc-collapse-button:hover { background: #234440; }
   .syc-shell.is-compact { grid-template-columns: 70px minmax(0, 1fr); }
   .is-compact .syc-sidebar-brand, .is-compact .syc-account { justify-content: center; padding-inline: 8px; }
-  .is-compact .syc-brand > span:last-child, .is-compact .syc-account-avatar, .is-compact .syc-account-name,
+  .is-compact .syc-brand-wide, .is-compact .syc-account-avatar, .is-compact .syc-account-name,
   .is-compact .syc-nav-group > p, .is-compact .syc-nav-link span { display: none; }
   .is-compact .syc-nav-link { justify-content: center; }
+  .is-compact .syc-brand-compact { display: block; width: 45px; }
   .is-compact .syc-collapse-button { align-self: center; }
 }
 

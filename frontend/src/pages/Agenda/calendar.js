@@ -19,7 +19,8 @@ export const addDays = (date, days) => {
 export const mondayOf = (date) => addDays(date, -((asDate(date).getUTCDay() + 6) % 7));
 export const weekDays = (monday) => Array.from({ length: 6 }, (_, index) => addDays(monday, index));
 export const weekday = (date) => dayFormat.format(asDate(date));
-export const weekLabel = (days) => rangeFormat.formatRange(asDate(days[0]), asDate(days[5]));
+export const dateRangeLabel = (start, end) => rangeFormat.formatRange(asDate(start), asDate(end));
+export const weekLabel = (days) => dateRangeLabel(days[0], days[5]);
 
 export const toMinutes = (time) => {
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return NaN;
