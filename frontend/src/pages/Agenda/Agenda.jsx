@@ -11,6 +11,7 @@ import ExportScheduleDialog from './ExportScheduleDialog';
 import LunchDialog from './LunchDialog';
 import MonthlyReportDialog from './MonthlyReportDialog';
 import SessionDetails from './SessionDetails';
+import { instructorPalette } from './instructorPalette';
 import { addDays, blockLabel, endTime, mondayOf, slotTimes, todayInChile, weekday, weekDays, weekLabel } from './calendar';
 import './agenda.css';
 
@@ -54,9 +55,9 @@ const DayColumn = ({ date, period, classes, blocks, lunch, today, active, canBoo
       ) : session ? (
         <button type="button" className="agenda-session" key={session.id} onClick={() => onOpen(session)}
           aria-label={'Ver clase de ' + session.alumno.nombre + ', ' + weekday(date) + ' a las ' + start}>
-          <span>{start}–{session.termino.slice(0, 5)}</span>
+          <span className="agenda-session-time">{start}–{session.termino.slice(0, 5)}</span>
           <strong>{session.alumno.nombre}</strong>
-          <small>{blockLabel(session.bloques)}{session.realizada && ' · Realizada'}</small>
+          <span className="agenda-session-blocks">{blockLabel(session.bloques)}{session.realizada && ' · Realizada'}</span>
         </button>
       ) : (
         <button type="button" className="agenda-slot" key={start} disabled={!canBook} onClick={() => onOpen(available)}
@@ -183,6 +184,7 @@ const Agenda = () => {
   };
 
   const instructorName = options?.instructores.find(({ id }) => String(id) === selectedInstructor)?.nombre;
+  const palette = instructorPalette(selectedInstructor);
   const canBook = Boolean(selectedInstructor && options?.alumnos.length);
   const openSlot = (slot) => {
     if (slot.id) setSelectedSession(slot);
@@ -215,7 +217,10 @@ const Agenda = () => {
 
       <p className="agenda-notice" role="status">{notice}</p>
 
-      <section className="agenda-board" aria-label="Agenda de la semana">
+      <section className="agenda-board" aria-label="Agenda de la semana" style={{
+        '--instructor-strong': palette.strong, '--instructor-stripe': palette.stripe,
+        '--instructor-soft': palette.soft, '--instructor-today': palette.today,
+      }}>
         <header className="agenda-toolbar">
           <div className="agenda-week">
             <div className="agenda-week-buttons">

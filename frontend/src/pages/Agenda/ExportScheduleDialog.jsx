@@ -72,7 +72,7 @@ const ExportScheduleDialog = ({ instructor, instructorId, week, activeDay, onClo
         setError('El instructor no tiene clases agendadas en este período.');
         return;
       }
-      const image = await scheduleImage(data, range);
+      const image = await scheduleImage(data, range, instructorId);
       const file = new File([image], fileName(data.instructor, start, end), { type: 'image/png' });
       setPreview({ file, url: URL.createObjectURL(image) });
     } catch (failure) {

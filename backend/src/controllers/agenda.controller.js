@@ -174,15 +174,25 @@ const exportSchedule = async (req, res) => {
     const instructor = await Instructor.findByPk(instructorId, { attributes: ['id', 'nombre'] });
     if (!instructor) throw new AgendaError(404, 'El instructor ya no existe.');
 
-    const sessions = await ClasePractica.findAll({
-      attributes: ['fecha', 'inicio', 'termino'],
-      where: { instructor_id: instructorId, fecha: { [Op.between]: [desde, hasta] } },
-      include: [{ model: Alumno, as: 'alumno', attributes: ['nombre'], required: true }],
-      order: [['fecha', 'ASC'], ['inicio', 'ASC']],
-    });
+    const [sessions, lunches] = await Promise.all([
+      ClasePractica.findAll({
+        attributes: ['fecha', 'inicio', 'termino', 'bloques'],
+        where: { instructor_id: instructorId, fecha: { [Op.between]: [desde, hasta] } },
+        include: [{ model: Alumno, as: 'alumno', attributes: ['nombre'], required: true }],
+        order: [['fecha', 'ASC'], ['inicio', 'ASC']],
+      }),
+      ColacionAgenda.findAll({
+        attributes: ['semana', 'inicio', 'termino'],
+        where: { instructor_id: instructorId, semana: { [Op.between]: [mondayForDate(desde), mondayForDate(hasta)] } },
+        raw: true,
+      }),
+    ]);
     return res.json({
       instructor: instructor.nombre,
-      clases: sessions.map(({ fecha, inicio, termino, alumno }) => ({ fecha, inicio, termino, alumno: alumno.nombre })),
+      clases: sessions.map(({ fecha, inicio, termino, bloques, alumno }) =>
+        ({ fecha, inicio, termino, bloques, alumno: alumno.nombre })),
+      colacion_habitual: defaultBreak,
+      colaciones: Object.fromEntries(lunches.map(({ semana, inicio, termino }) => [semana, { inicio, termino }])),
     });
   } catch (error) {
     return replyError(res, error);
