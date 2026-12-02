@@ -6,6 +6,13 @@ const { Op } = require('sequelize');
 const { sequelize, Alumno, Instructor, Pago, DriveConnection, DriveDestination, DriveResource, DriveStudentStorage } = require('../models');
 const { getConfig, decrypt, tokenRequest, driveClient, folderMime } = require('./googleDriveClient');
 
+const studentDocumentLabels = Object.freeze({
+  cedula: 'Cédula',
+  contrato: 'Contrato adjunto',
+  ficha_clases: 'Ficha de clases',
+});
+const studentDocumentFields = Object.keys(studentDocumentLabels).map((type) => type + '_url');
+
 const storage = path.resolve(__dirname, '../../escuela_de_conductores/participantes');
 const urlPrefix = '/escuela_de_conductores/participantes/';
 const folderKey = (id) => 'alumno:' + id;
@@ -149,11 +156,13 @@ async function discardStudentFile(reference) {
 
 async function isStudentFileLinked(reference) {
   const [alumnos, pagos] = await Promise.all([
-    Alumno.findAll({ where: { [Op.or]: [{ cedula_url: reference }, { contrato_url: reference }] },
-      attributes: ['cedula_url', 'contrato_url'] }),
+    Alumno.findAll({
+      where: { [Op.or]: studentDocumentFields.map((field) => ({ [field]: reference })) },
+      attributes: studentDocumentFields,
+    }),
     Pago.findAll({ where: { comprobante_url: reference }, attributes: ['comprobante_url'] }),
   ]);
-  return alumnos.some(({ cedula_url, contrato_url }) => cedula_url === reference || contrato_url === reference) ||
+  return alumnos.some((alumno) => studentDocumentFields.some((field) => alumno[field] === reference)) ||
     pagos.some(({ comprobante_url }) => comprobante_url === reference);
 }
 
@@ -254,8 +263,7 @@ async function syncStudent(id, generatedContract, manual) {
       const folder = await ensureFolder(drive, resource, destination.folder_id, studentFolderName(alumno), legacyRootId, transaction);
       const put = (slot, name, content) => putFile(drive, folderKey(id) + ':' + slot, folder, name, content);
       const files = [
-        ['cedula', 'Cédula', alumno, 'cedula_url'],
-        ['contrato', 'Contrato adjunto', alumno, 'contrato_url'],
+        ...Object.entries(studentDocumentLabels).map(([type, name]) => [type, name, alumno, type + '_url']),
         ...pagos.map((pago) => ['pago:' + pago.id, 'Comprobante ' + pago.fecha + ' (#' + pago.id + ')', pago, 'comprobante_url']),
       ];
       const missing = [];
@@ -314,4 +322,5 @@ async function studentDriveStatus(id) {
 module.exports = {
   currentDestination, driveForSchool, folderUrl, scheduleSync, syncAfterSave, studentDriveStatus,
   saveStudentFile, discardStudentFile, driveFileId, fileReference, isStudentFileLinked,
+  studentDocumentLabels,
 };

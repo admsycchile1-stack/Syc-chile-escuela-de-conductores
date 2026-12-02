@@ -70,6 +70,10 @@ const Alumno = sequelize.define('Alumno', {
     type: DataTypes.STRING(255),
     allowNull: true,
   },
+  ficha_clases_url: {
+    type: DataTypes.STRING(255),
+    allowNull: true,
+  },
 }, {
   tableName: 'alumnos',
 });

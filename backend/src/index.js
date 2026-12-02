@@ -4,7 +4,7 @@ const cors = require('cors');
 const path = require('path');
 const bcrypt = require('bcryptjs');
 
-const { sequelize, Usuario } = require('./models');
+const { sequelize, Alumno, Usuario } = require('./models');
 
 // Import routes
 const authRoutes = require('./routes/auth.routes');
@@ -146,6 +146,14 @@ const start = async () => {
 
     if (syncEnabled) {
       await sequelize.sync({ alter: syncAlter });
+      const schema = sequelize.getQueryInterface();
+      const table = Alumno.getTableName();
+      const columns = await schema.describeTable(table);
+      if (!columns.ficha_clases_url) {
+        await schema.addColumn(table, 'ficha_clases_url', Alumno.rawAttributes.ficha_clases_url).catch((error) => {
+          if (error.original?.code !== 'ER_DUP_FIELDNAME') throw error;
+        });
+      }
       console.log(`✅ Modelos sincronizados con la base de datos${syncAlter ? ' (alter)' : ''}`);
     } else {
       console.log('ℹ️ Sincronización de modelos deshabilitada por configuración');

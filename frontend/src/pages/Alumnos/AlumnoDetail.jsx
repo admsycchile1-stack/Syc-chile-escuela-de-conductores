@@ -19,6 +19,12 @@ import {
   HiOutlineDocumentText, HiOutlineIdentification,
 } from 'react-icons/hi';
 
+const studentDocuments = [
+  { type: 'cedula', title: 'Cédula de Identidad', label: 'cédula', article: 'la', empty: 'No subida', Icon: HiOutlineIdentification },
+  { type: 'contrato', title: 'Contrato', label: 'contrato', article: 'el', empty: 'No subido', Icon: HiOutlineDocumentText },
+  { type: 'ficha_clases', title: 'Ficha de clases', label: 'ficha de clases', article: 'la', empty: 'No subida', Icon: HiOutlineClipboardCheck },
+];
+
 const ProfileFields = ({ fields }) => (
   <dl className="student-profile-fields">
     {fields.map(([label, value]) => (
@@ -205,8 +211,7 @@ const AlumnoDetail = () => {
     }
   };
 
-  const handleDocumentoDelete = async (tipo) => {
-    const label = tipo === 'cedula' ? 'la cédula' : 'el contrato';
+  const handleDocumentoDelete = async (tipo, label) => {
     if (!window.confirm(`¿Eliminar ${label} de este alumno?`)) return;
 
     try {
@@ -314,59 +319,42 @@ const AlumnoDetail = () => {
             <HiOutlineDocumentText className="text-amber-800" /> Documentos del Alumno
           </h2>
           <DriveStudentCard key={alumno.id} id={alumno.id} revision={driveRevision} onSynced={fetchAlumno} />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="bg-dark-900/50 p-4 rounded-xl border border-dark-700/30">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-medium text-dark-50 flex items-center gap-2">
-                  <HiOutlineIdentification className="text-blue-800" /> Cédula de Identidad
-                </span>
-              </div>
-              {alumno.cedula_url ? (
-                <div className="flex items-center gap-2 mb-2">
-                  <StudentFileLink reference={alumno.cedula_url} label="cédula" />
-                  <button
-                    type="button"
-                    onClick={() => handleDocumentoDelete('cedula')}
-                    className="text-red-800 hover:text-red-900 text-xs"
-                  >
-                    Eliminar
-                  </button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {studentDocuments.map(({ type, title, label, article, empty, Icon }) => {
+              const reference = alumno[type + '_url'];
+              const upload = uploads[type];
+              return (
+                <div key={type} className="bg-dark-900/50 p-4 rounded-xl border border-dark-700/30">
+                  <h3 className="text-sm font-medium text-dark-50 flex items-center gap-2 mb-2">
+                    <Icon className="text-blue-800" aria-hidden="true" /> {title}
+                  </h3>
+                  {reference ? (
+                    <div className="flex flex-wrap items-center gap-2 mb-2">
+                      <StudentFileLink reference={reference} label={label} />
+                      <button
+                        type="button"
+                        aria-label={'Eliminar ' + label}
+                        disabled={upload?.busy}
+                        onClick={() => handleDocumentoDelete(type, article + ' ' + label)}
+                        className="text-red-800 hover:text-red-900 text-xs"
+                      >
+                        Eliminar
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="text-dark-500 text-sm block mb-2">{empty}</span>
+                  )}
+                  <FileDrop label={'Subir ' + label} maxSizeMB={50} busy={upload?.busy}
+                    onFile={(file) => handleDocumentoUpload(type, file)} />
+                  {upload?.error && <p className="student-upload-error" role="alert">{upload.error}</p>}
+                  {type === 'contrato' && (
+                    <button type="button" className="btn-secondary text-xs mt-2" onClick={() => setShowContract(true)}>
+                      Generar contrato
+                    </button>
+                  )}
                 </div>
-              ) : (
-                <span className="text-dark-500 text-sm block mb-2">No subida</span>
-              )}
-              <FileDrop label="Subir cédula" maxSizeMB={50} busy={uploads.cedula?.busy}
-                onFile={(file) => handleDocumentoUpload('cedula', file)} />
-              {uploads.cedula?.error && <p className="student-upload-error" role="alert">{uploads.cedula.error}</p>}
-            </div>
-
-            <div className="bg-dark-900/50 p-4 rounded-xl border border-dark-700/30">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-medium text-dark-50 flex items-center gap-2">
-                  <HiOutlineDocumentText className="text-blue-800" /> Contrato
-                </span>
-              </div>
-              {alumno.contrato_url ? (
-                <div className="flex items-center gap-2 mb-2">
-                  <StudentFileLink reference={alumno.contrato_url} label="contrato" />
-                  <button
-                    type="button"
-                    onClick={() => handleDocumentoDelete('contrato')}
-                    className="text-red-800 hover:text-red-900 text-xs"
-                  >
-                    Eliminar
-                  </button>
-                </div>
-              ) : (
-                <span className="text-dark-500 text-sm block mb-2">No subido</span>
-              )}
-              <FileDrop label="Subir contrato" maxSizeMB={50} busy={uploads.contrato?.busy}
-                onFile={(file) => handleDocumentoUpload('contrato', file)} />
-              {uploads.contrato?.error && <p className="student-upload-error" role="alert">{uploads.contrato.error}</p>}
-              <button type="button" className="btn-secondary text-xs mt-2" onClick={() => setShowContract(true)}>
-                Generar contrato
-              </button>
-            </div>
+              );
+            })}
           </div>
         </div>
 

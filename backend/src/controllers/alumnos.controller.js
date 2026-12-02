@@ -1,6 +1,6 @@
 const { sequelize, Alumno, AlumnoNombre, Instructor, Examen, Pago, Ingreso } = require('../models');
 const { Op, col, fn, where: sqlWhere } = require('sequelize');
-const { syncAfterSave, saveStudentFile, discardStudentFile } = require('../services/googleDriveStudents');
+const { syncAfterSave, saveStudentFile, discardStudentFile, studentDocumentLabels } = require('../services/googleDriveStudents');
 const { moodleConfig, enrollStudent } = require('../services/moodleEnrollment');
 
 const nameFields = ['nombres', 'apellido_paterno', 'apellido_materno'];
@@ -230,7 +230,7 @@ const uploadDocumentoAlumno = async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'No se subió ningún archivo' });
     const { tipoDocumento } = req.body;
-    if (!['cedula', 'contrato'].includes(tipoDocumento)) {
+    if (typeof tipoDocumento !== 'string' || !Object.hasOwn(studentDocumentLabels, tipoDocumento)) {
       return res.status(400).json({ error: 'Tipo de documento no válido' });
     }
     const field = tipoDocumento + '_url';
@@ -238,8 +238,7 @@ const uploadDocumentoAlumno = async (req, res) => {
       const alumno = await Alumno.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
       if (!alumno) return null;
       const previous = alumno[field];
-      const label = tipoDocumento === 'cedula' ? 'Cédula' : 'Contrato adjunto';
-      pendingFile = await saveStudentFile(alumno, req.file, label, transaction);
+      pendingFile = await saveStudentFile(alumno, req.file, studentDocumentLabels[tipoDocumento], transaction);
       await alumno.update({ [field]: pendingFile }, { transaction });
       return { previous, url: pendingFile };
     });
@@ -258,11 +257,11 @@ const uploadDocumentoAlumno = async (req, res) => {
 const deleteDocumentoAlumno = async (req, res) => {
   try {
     const { tipoDocumento } = req.params;
-    if (!['cedula', 'contrato'].includes(tipoDocumento)) {
+    if (!Object.hasOwn(studentDocumentLabels, tipoDocumento)) {
       return res.status(400).json({ error: 'Tipo de documento no válido' });
     }
 
-    const field = tipoDocumento === 'cedula' ? 'cedula_url' : 'contrato_url';
+    const field = tipoDocumento + '_url';
     const previous = await sequelize.transaction(async (transaction) => {
       const alumno = await Alumno.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
       const reference = alumno?.[field];
