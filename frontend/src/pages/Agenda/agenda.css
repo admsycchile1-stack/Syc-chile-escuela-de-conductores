@@ -38,7 +38,7 @@
 .agenda-today { padding: 0 10px; font-size: .75rem; font-weight: 800; }
 .agenda-instructor { display: flex; align-items: center; gap: 9px; color: var(--agenda-muted); font-size: .8rem; font-weight: 700; }
 .agenda-instructor select { width: clamp(128px, 19vw, 210px); padding: 7px 9px; font-size: .85rem; }
-.agenda-days, .agenda-lanes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.agenda-days, .agenda-lanes { display: grid; grid-template-columns: repeat(var(--agenda-day-count, 6), minmax(0, 1fr)); }
 .agenda-day { min-width: 0; background: var(--instructor-strong); color: #fff; border-right: 1px solid #ffffff38; }
 .agenda-day:last-child { border-right: 0; }
 .agenda-day > span, .agenda-day button {

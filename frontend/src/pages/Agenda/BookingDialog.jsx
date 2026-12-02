@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { HiOutlinePlus, HiOutlineX, HiOutlineTrash } from 'react-icons/hi';
 import StudentPicker from './StudentPicker';
-import { addDays, blockLabel, endTime, weekday } from './calendar';
+import { addDays, blockLabel, endTime, hoursForDate, weekday } from './calendar';
 
 const sessionRow = (session, key) => ({
   key, fecha: session.fecha, inicio: session.inicio.slice(0, 5), bloques: session.bloques,
@@ -14,6 +14,9 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
   const editing = Boolean(booking.id);
   const moving = Boolean(booking.moveOnly);
   const [student, setStudent] = useState(String(booking.alumno_id || ''));
+  const hasStudents = Boolean(options?.alumnos.length);
+  const [particular, setParticular] = useState(() => psicotecnicos && (editing ? !booking.alumno_id : !hasStudents));
+  const [guestName, setGuestName] = useState(booking.nombre_particular || '');
   const [instructor, setInstructor] = useState(String(booking.instructor_id || selectedInstructor));
   const [rows, setRows] = useState(() => [sessionRow(booking, 0)]);
   const [error, setError] = useState('');
@@ -27,7 +30,8 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
   }, []);
 
   const addDay = (date) => {
-    setRows([...rows, { key: nextKey.current++, fecha: date, inicio: '08:15', bloques: psicotecnicos ? 1 : 2 }]);
+    const inicio = psicotecnicos ? hoursForDate(options.horario, date).inicio : '08:15';
+    setRows([...rows, { key: nextKey.current++, fecha: date, inicio, bloques: psicotecnicos ? 1 : 2 }]);
   };
 
   const toggleDay = (date) => {
@@ -39,7 +43,8 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
   const addOtherDay = () => {
     const usedDates = new Set(rows.map(({ fecha }) => fecha));
     let date = days[0];
-    while (usedDates.has(date) || weekday(date) === 'domingo') date = addDays(date, 1);
+    const isClosed = (day) => psicotecnicos ? !hoursForDate(options.horario, day) : weekday(day) === 'domingo';
+    while (usedDates.has(date) || isClosed(date)) date = addDays(date, 1);
     addDay(date);
   };
 
@@ -49,7 +54,7 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
 
   const submit = async (event) => {
     event.preventDefault();
-    if (!student) {
+    if (!particular && !student) {
       setError('Selecciona un alumno de los resultados.');
       return;
     }
@@ -62,10 +67,24 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
       setError('Indica una sola hora de inicio por día y suma allí los bloques consecutivos.');
       return;
     }
+    if (psicotecnicos) {
+      for (const { fecha, inicio, bloques } of sesiones) {
+        const hours = hoursForDate(options.horario, fecha);
+        if (!hours) {
+          setError('Las citas de psicotécnico se agendan de lunes a viernes.');
+          return;
+        }
+        if (inicio < hours.inicio || endTime(inicio, bloques) > hours.termino) {
+          setError('La cita del ' + fecha + ' debe quedar entre las ' + hours.inicio + ' y las ' + hours.termino + '.');
+          return;
+        }
+      }
+    }
     setBusy(true);
     setError('');
     try {
-      await onSave({ alumno_id: Number(student), ...(psicotecnicos ? {} : { instructor_id: Number(instructor) }), sesiones });
+      const person = particular ? { particular: true, nombre_particular: guestName.trim() } : { alumno_id: Number(student) };
+      await onSave({ ...person, ...(psicotecnicos ? {} : { instructor_id: Number(instructor) }), sesiones });
     } catch (failure) {
       setError(failure.response?.data?.error || 'No se pudo guardar. Intenta de nuevo.');
       setBusy(false);
@@ -101,11 +120,32 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
       <form onSubmit={submit} className="agenda-form">
         {error && <p className="agenda-error" role="alert">{error}</p>}
         <fieldset disabled={busy} className="agenda-form-fields">
+          {psicotecnicos && (
+            <label>
+              <span className="label-field">Tipo de cita</span>
+              <select className="select-field" value={particular ? 'particular' : 'alumno'} disabled={moving}
+                onChange={(event) => {
+                  setParticular(event.target.value === 'particular');
+                  setError('');
+                }}>
+                <option value="alumno" disabled={!hasStudents}>Alumno registrado</option>
+                <option value="particular">Atención particular</option>
+              </select>
+            </label>
+          )}
           <div className={psicotecnicos ? undefined : 'agenda-form-people'}>
-            <StudentPicker students={options.alumnos} disabled={moving} value={student} onChange={(id) => {
-              setStudent(id);
-              setError('');
-            }} />
+            {particular ? (
+              <label>
+                <span className="label-field">Nombre (opcional)</span>
+                <input type="text" className="input-field" value={guestName} readOnly={moving} maxLength={150}
+                  onChange={(event) => setGuestName(event.target.value)} />
+              </label>
+            ) : (
+              <StudentPicker students={options.alumnos} disabled={moving} value={student} onChange={(id) => {
+                setStudent(id);
+                setError('');
+              }} />
+            )}
             {!psicotecnicos && (
               <div>
                 <label className="label-field" htmlFor="agenda-instructor">Instructor</label>

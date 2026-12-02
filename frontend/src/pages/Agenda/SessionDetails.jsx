@@ -2,7 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { HiOutlineCheckCircle, HiOutlineMail, HiOutlinePhone, HiOutlineX } from 'react-icons/hi';
 import { formatDate } from '../../utils/formatters';
-import { blockLabel, todayInChile, weekday } from './calendar';
+import { blockLabel, sessionName, todayInChile, weekday } from './calendar';
 
 const SessionDetails = ({ session, instructor, onClose, onEdit, onRealization, onDelete, psicotecnicos }) => {
   const dialog = useRef(null);
@@ -12,8 +12,8 @@ const SessionDetails = ({ session, instructor, onClose, onEdit, onRealization, o
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const email = alumno.email?.trim();
-  const phone = alumno.telefono?.trim();
+  const email = alumno?.email?.trim();
+  const phone = alumno?.telefono?.trim();
   const dial = phone?.replace(/[^\d+]/g, '');
 
   useEffect(() => {
@@ -59,12 +59,13 @@ const SessionDetails = ({ session, instructor, onClose, onEdit, onRealization, o
       }}>
       <header className="agenda-dialog-header">
         <div>
-          <h2 id={titleId}>{alumno.nombre}</h2>
+          <h2 id={titleId}>{sessionName(session)}</h2>
           <p>{weekday(fecha)} {formatDate(fecha)} · {inicio.slice(0, 5)}–{termino.slice(0, 5)} · {blockLabel(bloques)}</p>
+          {!alumno && session.nombre_particular && <p>Atención particular</p>}
         </div>
         <button type="button" className="agenda-icon-button" onClick={() => close(onClose)} disabled={busy} aria-label="Cerrar"><HiOutlineX /></button>
       </header>
-      <dl className="agenda-contact">
+      {alumno && <dl className="agenda-contact">
         <div>
           <dt><HiOutlineMail aria-hidden="true" /> Correo electrónico</dt>
           <dd>{email ? (
@@ -78,7 +79,7 @@ const SessionDetails = ({ session, instructor, onClose, onEdit, onRealization, o
           ) : phone || 'Sin teléfono registrado'}</dd>
         </div>
         {instructor && <div><dt>Instructor de la clase</dt><dd>{instructor}</dd></div>}
-      </dl>
+      </dl>}
       <div className="agenda-realization">
         <p role="status"><HiOutlineCheckCircle aria-hidden="true" /> {label} {realizada ? 'realizada' : 'agendada'}</p>
         {fecha <= todayInChile() && (
@@ -96,7 +97,7 @@ const SessionDetails = ({ session, instructor, onClose, onEdit, onRealization, o
         </footer>
       ) : (
         <footer className="agenda-dialog-footer agenda-session-actions">
-          <Link to={'/alumnos/' + alumno.id} className="text-primary-600 underline">Ver ficha del alumno</Link>
+          {alumno && <Link to={'/alumnos/' + alumno.id} className="text-primary-600 underline">Ver ficha del alumno</Link>}
           <div>
             <button type="button" className="btn-secondary" disabled={busy} onClick={() => close(() => onEdit(false))}>Editar horario</button>
             <button type="button" className="btn-primary" disabled={busy} onClick={() => close(() => onEdit(true))}>Mover horario</button>

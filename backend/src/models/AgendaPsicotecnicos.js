@@ -3,7 +3,8 @@ const sequelize = require('../config/database');
 
 const CitaPsicotecnico = sequelize.define('CitaPsicotecnico', {
   id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
-  alumno_id: { type: DataTypes.INTEGER, allowNull: false },
+  alumno_id: { type: DataTypes.INTEGER, allowNull: true },
+  nombre_particular: { type: DataTypes.STRING(150), allowNull: true },
   fecha: { type: DataTypes.DATEONLY, allowNull: false },
   inicio: { type: DataTypes.TIME, allowNull: false },
   termino: { type: DataTypes.TIME, allowNull: false },

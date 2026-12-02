@@ -6,6 +6,14 @@ const { defaultBreak, todayInChile, mondayForDate, validTime, sameBreak, overlap
 const order = [['fecha', 'ASC'], ['inicio', 'ASC']];
 const dateRange = (from, to) => ({ [Op.between]: [from, to] });
 const includeAlumno = { model: Alumno, as: 'alumno', attributes: ['id', 'nombre', 'email', 'telefono'] };
+const regularDay = { inicio: '09:00', termino: '18:00' };
+const hoursByDay = {
+  1: regularDay,
+  2: regularDay,
+  3: regularDay,
+  4: regularDay,
+  5: { inicio: '09:00', termino: '17:30' },
+};
 
 const handle = (action) => async (req, res) => {
   try {
@@ -40,7 +48,7 @@ async function withLockedWeeks(weeks, work) {
 
 const options = handle(async (_req, res) => {
   const alumnos = await Alumno.findAll({ attributes: ['id', 'nombre', 'rut'], order: [['nombre', 'ASC']] });
-  return res.json({ alumnos });
+  return res.json({ alumnos, horario: hoursByDay });
 });
 
 const list = handle(async (req, res) => {
@@ -80,19 +88,38 @@ const updateBreak = handle(async (req, res) => {
 });
 
 async function save(body, id) {
-  const alumno_id = readId(body?.alumno_id);
-  const { sesiones } = body || {};
-  if (!alumno_id || !Array.isArray(sesiones) || !sesiones.length || sesiones.length > (id ? 1 : 6)) {
-    throw new AgendaError(400, 'Selecciona un alumno y de uno a seis días para agendar.');
+  const { particular, sesiones } = body || {};
+  if (particular != null && typeof particular !== 'boolean') {
+    throw new AgendaError(400, 'El tipo de cita no es válido.');
   }
+  const alumno_id = particular ? null : readId(body?.alumno_id);
+  const guestName = body?.nombre_particular;
+  if (particular && body.alumno_id != null) {
+    throw new AgendaError(400, 'Selecciona un alumno registrado o una atención particular.');
+  }
+  if (particular && guestName != null && (typeof guestName !== 'string' || guestName.trim().length > 150)) {
+    throw new AgendaError(400, 'El nombre de la atención particular admite hasta 150 caracteres.');
+  }
+  if (!particular && !alumno_id) throw new AgendaError(400, 'Selecciona un alumno o una atención particular.');
+  if (!Array.isArray(sesiones) || !sesiones.length || sesiones.length > (id ? 1 : 6)) {
+    throw new AgendaError(400, 'Selecciona de uno a seis días para agendar.');
+  }
+  const person = { alumno_id, nombre_particular: particular ? guestName?.trim() || null : null };
   const entries = sesiones.map((session) => parseSession(session, 'La cita'));
+  for (const { fecha, inicio, termino } of entries) {
+    const hours = hoursByDay[readDate(fecha).getUTCDay()];
+    if (!hours) throw new AgendaError(400, 'Las citas de psicotécnico se agendan de lunes a viernes.');
+    if (inicio.slice(0, 5) < hours.inicio || termino.slice(0, 5) > hours.termino) {
+      throw new AgendaError(400, 'La cita del ' + fecha + ' debe quedar entre las ' + hours.inicio + ' y las ' + hours.termino + '.');
+    }
+  }
   if (new Set(entries.map(({ fecha }) => fecha)).size !== entries.length) {
     throw new AgendaError(400, 'Indica una sola hora de inicio por día y suma allí los bloques consecutivos.');
   }
 
   return withLockedWeeks(entries.map(({ fecha }) => mondayForDate(fecha)), async (transaction, records) => {
     const lock = { transaction, lock: transaction.LOCK.UPDATE };
-    if (!await Alumno.findByPk(alumno_id, { ...lock, attributes: ['id'] })) {
+    if (alumno_id && !await Alumno.findByPk(alumno_id, { ...lock, attributes: ['id'] })) {
       throw new AgendaError(404, 'El alumno ya no existe.');
     }
     const existing = id ? await CitaPsicotecnico.findByPk(id, lock) : null;
@@ -117,13 +144,13 @@ async function save(body, id) {
       if (blocked) {
         throw new AgendaError(409, 'El horario está bloqueado el ' + entry.fecha + ' de ' + timeLabel(blocked) + '.');
       }
-      const practice = await ClasePractica.findOne({ where: { ...where, alumno_id }, transaction });
+      const practice = alumno_id && await ClasePractica.findOne({ where: { ...where, alumno_id }, transaction });
       if (practice) {
         throw new AgendaError(409, 'El alumno tiene una clase que se cruza con la cita del ' + entry.fecha + '.');
       }
     }
-    if (existing) return [await existing.update({ ...entries[0], alumno_id }, { transaction })];
-    return CitaPsicotecnico.bulkCreate(entries.map((entry) => ({ ...entry, alumno_id })), { transaction });
+    if (existing) return [await existing.update({ ...entries[0], ...person }, { transaction })];
+    return CitaPsicotecnico.bulkCreate(entries.map((entry) => ({ ...entry, ...person })), { transaction });
   });
 }
 
@@ -193,9 +220,9 @@ const exportSchedule = handle(async (req, res) => {
   }
   const [sessions, lunches] = await Promise.all([
     CitaPsicotecnico.findAll({
-      attributes: ['fecha', 'inicio', 'termino', 'bloques'],
+      attributes: ['fecha', 'inicio', 'termino', 'bloques', 'nombre_particular'],
       where: { fecha: dateRange(desde, hasta) },
-      include: [{ ...includeAlumno, attributes: ['nombre'], required: true }],
+      include: [{ ...includeAlumno, attributes: ['nombre'] }],
       order,
     }),
     SemanaPsicotecnico.findAll({
@@ -204,7 +231,9 @@ const exportSchedule = handle(async (req, res) => {
   ]);
   return res.json({
     instructor: 'Psicotécnicos',
-    clases: sessions.map(({ fecha, inicio, termino, bloques, alumno }) => ({ fecha, inicio, termino, bloques, alumno: alumno.nombre })),
+    clases: sessions.map(({ fecha, inicio, termino, bloques, alumno, nombre_particular }) => ({
+      fecha, inicio, termino, bloques, alumno: alumno?.nombre || nombre_particular || 'Atención particular',
+    })),
     colacion_habitual: defaultBreak,
     colaciones: Object.fromEntries(lunches.map((lunch) => [lunch.semana, lunchFor(lunch)])),
   });

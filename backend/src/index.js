@@ -4,7 +4,7 @@ const cors = require('cors');
 const path = require('path');
 const bcrypt = require('bcryptjs');
 
-const { sequelize, Alumno, Usuario } = require('./models');
+const { sequelize, Alumno, CitaPsicotecnico, Usuario } = require('./models');
 
 // Import routes
 const authRoutes = require('./routes/auth.routes');
@@ -155,6 +155,18 @@ const start = async () => {
         await schema.addColumn(table, 'ficha_clases_url', Alumno.rawAttributes.ficha_clases_url).catch((error) => {
           if (error.original?.code !== 'ER_DUP_FIELDNAME') throw error;
         });
+      }
+      const appointmentTable = CitaPsicotecnico.getTableName();
+      const appointmentColumns = await schema.describeTable(appointmentTable);
+      const { alumno_id, nombre_particular } = CitaPsicotecnico.rawAttributes;
+      if (!appointmentColumns.nombre_particular) {
+        await schema.addColumn(appointmentTable, 'nombre_particular', nombre_particular).catch((error) => {
+          if (error.original?.code !== 'ER_DUP_FIELDNAME') throw error;
+        });
+      }
+      if (!appointmentColumns.alumno_id.allowNull) {
+        // Change nullability without rebuilding the existing foreign key.
+        await schema.changeColumn(appointmentTable, 'alumno_id', { type: alumno_id.type, allowNull: true });
       }
       console.log(`✅ Modelos sincronizados con la base de datos${syncAlter ? ' (alter)' : ''}`);
     } else {
