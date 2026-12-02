@@ -1,59 +1,14 @@
-const { Op, Transaction, UniqueConstraintError, fn, col, literal } = require('sequelize');
-const { sequelize, Alumno, Instructor, ClasePractica, ClasePracticaRealizacion, BloqueoAgenda, ColacionAgenda } = require('../models');
+const { Op, Transaction, fn, col, literal } = require('sequelize');
+const { sequelize, Alumno, Instructor, ClasePractica, ClasePracticaRealizacion, BloqueoAgenda, ColacionAgenda, CitaPsicotecnico } = require('../models');
 
 const {
   defaultBreak, todayInChile, mondayForDate, validTime, sameBreak, overlappingTime, breakTimes, instructorBreak, instructorBreaks,
 } = require('../utils/colaciones');
 
-class AgendaError extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
-
-const readDate = (value) => {
-  if (typeof value !== 'string' || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return null;
-  const date = new Date(value + 'T00:00:00Z');
-  return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value ? null : date;
-};
-
-const readId = (value) => {
-  const id = Number(value);
-  return (typeof value === 'number' || typeof value === 'string') && Number.isInteger(id) && id > 0 && id <= 2147483647 ? id : null;
-};
-
-const toTime = (minutes) => [
-  Math.floor(minutes / 60), minutes % 60, 0,
-].map((value) => String(value).padStart(2, '0')).join(':');
-
-const parseSession = (session) => {
-  const { fecha, inicio, bloques } = session || {};
-  const date = readDate(fecha);
-  if (!date || date.getUTCDay() === 0) {
-    throw new AgendaError(400, 'Elige una fecha válida de lunes a sábado.');
-  }
-  if (!validTime(inicio) || !Number.isInteger(bloques) || bloques < 1 || bloques > 31) {
-    throw new AgendaError(400, 'Indica una hora válida y al menos un bloque de 45 minutos.');
-  }
-  const [hours, minutes] = inicio.split(':').map(Number);
-  const start = hours * 60 + minutes;
-  const end = start + bloques * 45;
-  if (end >= 24 * 60) throw new AgendaError(400, 'La clase debe terminar el mismo día.');
-  return { fecha, inicio: toTime(start), termino: toTime(end), bloques };
-};
+const { AgendaError, readDate, readId, parseSession, replyError, weekEnd, parseBlock } = require('../utils/agenda');
 
 const includeAlumno = { model: Alumno, as: 'alumno', attributes: ['id', 'nombre', 'email', 'telefono'] };
 const includeRealization = { model: ClasePracticaRealizacion, as: 'realizacion', required: false };
-
-const replyError = (res, error) => {
-  if (error instanceof AgendaError) return res.status(error.status).json({ error: error.message });
-  if (error instanceof UniqueConstraintError) {
-    return res.status(409).json({ error: 'Ese horario ya está reservado. Actualiza la agenda y elige otro.' });
-  }
-  console.error('Error al actualizar la agenda:', error);
-  return res.status(500).json({ error: 'No se pudo completar la operación de la agenda.' });
-};
 
 const weeklyScope = (week, instructorId) => {
   const start = readDate(week);
@@ -61,8 +16,7 @@ const weeklyScope = (week, instructorId) => {
   if (!start || start.getUTCDay() !== 1 || !instructor) {
     throw new AgendaError(400, 'Indica el lunes de la semana y un instructor válido.');
   }
-  const end = new Date(start.getTime() + 5 * 86400000).toISOString().slice(0, 10);
-  return { instructor, end };
+  return { instructor, end: weekEnd(start) };
 };
 
 const weeklyWhere = ({ semana, instructor_id }) => {
@@ -261,7 +215,7 @@ const save = async (body, id) => {
   if (!alumno_id || !instructor_id || !Array.isArray(sesiones) || !sesiones.length || sesiones.length > (id ? 1 : 6)) {
     throw new AgendaError(400, 'Selecciona un alumno, un instructor y de uno a seis días para agendar.');
   }
-  const entries = sesiones.map(parseSession);
+  const entries = sesiones.map((session) => parseSession(session));
   if (new Set(entries.map(({ fecha }) => fecha)).size !== entries.length) {
     throw new AgendaError(400, 'Para cada día indica una sola hora de inicio y el total de bloques consecutivos.');
   }
@@ -309,6 +263,13 @@ const save = async (body, id) => {
         }
         throw new AgendaError(409, 'El instructor ya tiene una clase el ' + entry.fecha
           + ' de ' + conflict.inicio.slice(0, 5) + ' a ' + conflict.termino.slice(0, 5) + '.');
+      }
+      const exam = await CitaPsicotecnico.findOne({
+        where: { alumno_id, fecha: entry.fecha, ...overlappingTime(entry) },
+        transaction,
+      });
+      if (exam) {
+        throw new AgendaError(409, 'El alumno tiene un psicotécnico que se cruza con la clase del ' + entry.fecha + '.');
       }
       const blocked = await BloqueoAgenda.findOne({
         where: { instructor_id, fecha: entry.fecha, ...overlappingTime(entry) },
@@ -360,19 +321,9 @@ const remove = async (req, res) => {
 
 const createBlocks = async (req, res) => {
   try {
-    const { semana, instructor_id, fechas, inicio, termino, motivo } = req.body || {};
+    const { semana, instructor_id, fechas } = req.body || {};
     const { instructor, end } = weeklyScope(semana, instructor_id);
-    if (!Array.isArray(fechas) || !fechas.length || fechas.length > 6 || new Set(fechas).size !== fechas.length
-      || fechas.some((date) => !readDate(date) || date < semana || date > end)) {
-      throw new AgendaError(400, 'Selecciona al menos un día de lunes a sábado de la semana indicada.');
-    }
-    if (!validTime(inicio) || !(validTime(termino) || termino === '24:00') || termino <= inicio) {
-      throw new AgendaError(400, 'La hora de término debe ser posterior a la hora de inicio.');
-    }
-    if (motivo != null && (typeof motivo !== 'string' || motivo.trim().length > 120)) {
-      throw new AgendaError(400, 'El motivo puede tener hasta 120 caracteres.');
-    }
-    const slot = { inicio: inicio + ':00', termino: termino + ':00', motivo: motivo?.trim() || null };
+    const slot = parseBlock(req.body, end);
 
     const blocked = await sequelize.transaction({ isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED }, async (transaction) => {
       // Share the instructor lock with bookings so neither operation can create an overlap.

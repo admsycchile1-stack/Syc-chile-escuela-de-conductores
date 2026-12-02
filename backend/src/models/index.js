@@ -18,6 +18,7 @@ const BloqueoAgenda = require('./BloqueoAgenda');
 const ColacionAgenda = require('./ColacionAgenda');
 const ColacionInstructor = require('./ColacionInstructor');
 const googleDriveModels = require('./GoogleDrive');
+const { CitaPsicotecnico, BloqueoPsicotecnico, SemanaPsicotecnico } = require('./AgendaPsicotecnicos');
 
 // Relaciones
 Instructor.hasMany(Alumno, { foreignKey: 'instructor_id', as: 'alumnos' });
@@ -41,6 +42,7 @@ Egreso.belongsTo(CategoriaEgreso, { foreignKey: 'categoria_id', as: 'categoria' 
 ClasePractica.belongsTo(Instructor, { foreignKey: 'instructor_id', as: 'instructor', onDelete: 'CASCADE' });
 ClasePractica.belongsTo(Alumno, { foreignKey: 'alumno_id', as: 'alumno', onDelete: 'CASCADE' });
 ClasePractica.hasOne(ClasePracticaRealizacion, { foreignKey: 'clase_id', as: 'realizacion', onDelete: 'CASCADE' });
+CitaPsicotecnico.belongsTo(Alumno, { foreignKey: 'alumno_id', as: 'alumno', onDelete: 'CASCADE' });
 BloqueoAgenda.belongsTo(Instructor, { foreignKey: 'instructor_id', as: 'instructor', onDelete: 'CASCADE' });
 ColacionAgenda.belongsTo(Instructor, { foreignKey: 'instructor_id', as: 'instructor', onDelete: 'CASCADE' });
 ColacionInstructor.belongsTo(Instructor, { foreignKey: 'instructor_id', as: 'instructor', onDelete: 'CASCADE' });
@@ -63,6 +65,9 @@ module.exports = {
   Combustible,
   ClasePractica,
   ClasePracticaRealizacion,
+  CitaPsicotecnico,
+  BloqueoPsicotecnico,
+  SemanaPsicotecnico,
   BloqueoAgenda,
   ColacionAgenda,
   ColacionInstructor,

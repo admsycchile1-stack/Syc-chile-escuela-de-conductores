@@ -5,7 +5,7 @@ import api from '../../api/axios';
 const monthPattern = /^[1-9]\d{3}-(0[1-9]|1[0-2])$/;
 const formatBlocks = new Intl.NumberFormat('es-CL');
 
-const MonthlyReportDialog = ({ initialMonth, onClose }) => {
+const MonthlyReportDialog = ({ initialMonth, onClose, endpoint, psicotecnicos }) => {
   const modal = useRef(null);
   const title = useId();
   const [month, setMonth] = useState(initialMonth);
@@ -23,11 +23,11 @@ const MonthlyReportDialog = ({ initialMonth, onClose }) => {
   useEffect(() => {
     if (!validMonth) return undefined;
     const controller = new AbortController();
-    api.get('/agenda/reporte-mensual', { params: { mes: month }, signal: controller.signal })
+    api.get(endpoint + '/reporte-mensual', { params: { mes: month }, signal: controller.signal })
       .then(({ data }) => { if (!controller.signal.aborted) setResult({ month, attempt, rows: data }); })
       .catch(() => { if (!controller.signal.aborted) setResult({ month, attempt, error: true }); });
     return () => controller.abort();
-  }, [month, attempt, validMonth]);
+  }, [month, attempt, validMonth, endpoint]);
 
   const close = () => {
     modal.current.close();
@@ -47,8 +47,8 @@ const MonthlyReportDialog = ({ initialMonth, onClose }) => {
     }}>
       <header className="agenda-dialog-header">
         <div>
-          <h2 id={title}>Bloques por instructor</h2>
-          <p>Los bloques realizados corresponden a clases confirmadas en la agenda.</p>
+          <h2 id={title}>{psicotecnicos ? 'Bloques de psicotécnicos' : 'Bloques por instructor'}</h2>
+          <p>Los bloques realizados corresponden a {psicotecnicos ? 'citas' : 'clases'} confirmadas en la agenda.</p>
         </div>
         <button type="button" className="agenda-icon-button" onClick={close} aria-label="Cerrar"><HiOutlineX /></button>
       </header>
@@ -67,7 +67,7 @@ const MonthlyReportDialog = ({ initialMonth, onClose }) => {
         {rows?.length === 0 && <p className="agenda-export-range">No hay instructores registrados.</p>}
         {rows?.length > 0 && (
           <table className="agenda-monthly-table">
-            <thead><tr><th scope="col">Instructor</th><th scope="col">Realizados</th><th scope="col">Agendados</th></tr></thead>
+            <thead><tr><th scope="col">{psicotecnicos ? 'Agenda' : 'Instructor'}</th><th scope="col">Realizados</th><th scope="col">Agendados</th></tr></thead>
             <tbody>
               {rows.map(({ id, nombre, bloques_agendados, bloques_realizados }) => (
                 <tr key={id}>

@@ -12,6 +12,7 @@
 }
 
 .agenda-heading { justify-content: space-between; flex-wrap: wrap; }
+.agenda-sections { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
 .agenda-heading p { margin-top: 8px; color: var(--agenda-muted); font-size: .9rem; }
 .agenda-new { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .agenda-actions { display: flex; flex-wrap: wrap; gap: 8px; }

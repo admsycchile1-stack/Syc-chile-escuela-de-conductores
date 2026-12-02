@@ -7,7 +7,7 @@ const sessionRow = (session, key) => ({
   key, fecha: session.fecha, inicio: session.inicio.slice(0, 5), bloques: session.bloques,
 });
 
-const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, onSave, onDelete }) => {
+const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, onSave, onDelete, psicotecnicos }) => {
   const dialog = useRef(null);
   const nextKey = useRef(1);
   const titleId = useId();
@@ -27,7 +27,7 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
   }, []);
 
   const addDay = (date) => {
-    setRows([...rows, { key: nextKey.current++, fecha: date, inicio: '08:15', bloques: 2 }]);
+    setRows([...rows, { key: nextKey.current++, fecha: date, inicio: '08:15', bloques: psicotecnicos ? 1 : 2 }]);
   };
 
   const toggleDay = (date) => {
@@ -55,7 +55,7 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
     }
     const sesiones = rows.map(({ fecha, inicio, bloques }) => ({ fecha, inicio, bloques: Number(bloques) }));
     if (sesiones.some(({ inicio, bloques }) => !endTime(inicio, bloques))) {
-      setError('Cada clase debe terminar el mismo día y tener al menos un bloque.');
+      setError((psicotecnicos ? 'Cada cita' : 'Cada clase') + ' debe terminar el mismo día y tener al menos un bloque.');
       return;
     }
     if (new Set(sesiones.map(({ fecha }) => fecha)).size !== sesiones.length) {
@@ -65,7 +65,7 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
     setBusy(true);
     setError('');
     try {
-      await onSave({ alumno_id: Number(student), instructor_id: Number(instructor), sesiones });
+      await onSave({ alumno_id: Number(student), ...(psicotecnicos ? {} : { instructor_id: Number(instructor) }), sesiones });
     } catch (failure) {
       setError(failure.response?.data?.error || 'No se pudo guardar. Intenta de nuevo.');
       setBusy(false);
@@ -78,7 +78,7 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
     try {
       await onDelete();
     } catch (failure) {
-      setError(failure.response?.data?.error || 'No se pudo cancelar la clase. Intenta de nuevo.');
+      setError(failure.response?.data?.error || (psicotecnicos ? 'No se pudo cancelar la cita.' : 'No se pudo cancelar la clase.'));
       setBusy(false);
     }
   };
@@ -92,8 +92,8 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
     }}>
       <header className="agenda-dialog-header">
         <div>
-          <h2 id={titleId}>{moving ? 'Mover horario' : editing ? 'Editar horario' : 'Agendar clases'}</h2>
-          <p>{moving ? 'Elige la nueva fecha, hora o instructor para esta clase.' :
+          <h2 id={titleId}>{moving ? 'Mover horario' : editing ? 'Editar horario' : psicotecnicos ? 'Agendar psicotécnico' : 'Agendar clases'}</h2>
+          <p>{moving ? (psicotecnicos ? 'Elige la nueva fecha y hora de la cita.' : 'Elige la nueva fecha, hora o instructor para esta clase.') :
             'Cada bloque dura 45 minutos. Los bloques del mismo día son seguidos.'}</p>
         </div>
         <button className="agenda-icon-button" type="button" onClick={onClose} disabled={busy} aria-label="Cerrar"><HiOutlineX /></button>
@@ -101,17 +101,19 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
       <form onSubmit={submit} className="agenda-form">
         {error && <p className="agenda-error" role="alert">{error}</p>}
         <fieldset disabled={busy} className="agenda-form-fields">
-          <div className="agenda-form-people">
+          <div className={psicotecnicos ? undefined : 'agenda-form-people'}>
             <StudentPicker students={options.alumnos} disabled={moving} value={student} onChange={(id) => {
               setStudent(id);
               setError('');
             }} />
-            <div>
-              <label className="label-field" htmlFor="agenda-instructor">Instructor</label>
-              <select className="select-field" id="agenda-instructor" required value={instructor} onChange={(event) => setInstructor(event.target.value)}>
-                {options.instructores.map(({ id, nombre }) => <option key={id} value={id}>{nombre}</option>)}
-              </select>
-            </div>
+            {!psicotecnicos && (
+              <div>
+                <label className="label-field" htmlFor="agenda-instructor">Instructor</label>
+                <select className="select-field" id="agenda-instructor" required value={instructor} onChange={(event) => setInstructor(event.target.value)}>
+                  {options.instructores.map(({ id, nombre }) => <option key={id} value={id}>{nombre}</option>)}
+                </select>
+              </div>
+            )}
           </div>
           {!editing && (
             <div>
@@ -152,14 +154,14 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
               <button type="button" className="btn-danger" onClick={remove} disabled={busy}>Confirmar cancelación</button>
             ) : (
               <button type="button" className="agenda-cancel-class" onClick={() => setConfirmDelete(true)} disabled={busy}>
-                <HiOutlineTrash aria-hidden="true" /> Cancelar clase
+                <HiOutlineTrash aria-hidden="true" /> {psicotecnicos ? 'Cancelar cita' : 'Cancelar clase'}
               </button>
             )
           ) : (
             <p>{blockLabel(total)} · {total * 45} min</p>
           )}
           <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Procesando…' :
-            moving ? 'Mover horario' : 'Guardar ' + (editing ? 'cambios' : 'clases')}</button>
+            moving ? 'Mover horario' : 'Guardar ' + (editing ? 'cambios' : psicotecnicos ? 'citas' : 'clases')}</button>
         </footer>
       </form>
     </dialog>

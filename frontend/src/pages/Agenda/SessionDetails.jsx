@@ -4,10 +4,11 @@ import { HiOutlineCheckCircle, HiOutlineMail, HiOutlinePhone, HiOutlineX } from 
 import { formatDate } from '../../utils/formatters';
 import { blockLabel, todayInChile, weekday } from './calendar';
 
-const SessionDetails = ({ session, instructor, onClose, onEdit, onRealization, onDelete }) => {
+const SessionDetails = ({ session, instructor, onClose, onEdit, onRealization, onDelete, psicotecnicos }) => {
   const dialog = useRef(null);
   const titleId = useId();
   const { alumno, fecha, inicio, termino, bloques, realizada } = session;
+  const label = psicotecnicos ? 'Cita' : 'Clase';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -32,7 +33,7 @@ const SessionDetails = ({ session, instructor, onClose, onEdit, onRealization, o
     try {
       await onRealization(!realizada);
     } catch (failure) {
-      setError(failure.response?.data?.error || 'No se pudo actualizar la clase.');
+      setError(failure.response?.data?.error || 'No se pudo actualizar la ' + label.toLowerCase() + '.');
     } finally {
       setBusy(false);
     }
@@ -79,7 +80,7 @@ const SessionDetails = ({ session, instructor, onClose, onEdit, onRealization, o
         {instructor && <div><dt>Instructor de la clase</dt><dd>{instructor}</dd></div>}
       </dl>
       <div className="agenda-realization">
-        <p role="status"><HiOutlineCheckCircle aria-hidden="true" /> {realizada ? 'Clase realizada' : 'Clase agendada'}</p>
+        <p role="status"><HiOutlineCheckCircle aria-hidden="true" /> {label} {realizada ? 'realizada' : 'agendada'}</p>
         {fecha <= todayInChile() && (
           <button type="button" className="btn-secondary" onClick={changeRealization} disabled={busy}>
             {busy ? 'Guardando…' : realizada ? 'Quitar confirmación' : 'Marcar como realizada'}

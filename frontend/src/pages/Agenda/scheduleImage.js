@@ -53,10 +53,10 @@ const wrapName = (ctx, name, maxWidth) => {
   return words.length === 1 ? [name] : [words.slice(0, split).join(' '), words.slice(split).join(' ')];
 };
 
-export const scheduleImage = async (data, { start, end }, instructorId) => {
+export const scheduleImage = async (data, { start, end }, paletteId, title = 'Horario de prácticas', sessionLabel = 'clase') => {
   const weeks = organizeWeeks(data);
-  if (!weeks.length) throw new Error('El instructor no tiene clases agendadas en este período.');
-  const palette = instructorPalette(instructorId);
+  if (!weeks.length) throw new Error('No hay horarios agendados en este período.');
+  const palette = instructorPalette(paletteId);
   const fixedWeekHeight = weekHeader + weekdayHeight + lunchHeight;
   const height = titleHeight + 2 * margin + weeks.reduce((total, week) =>
     total + sectionGap + fixedWeekHeight + week.beforeHeight + week.afterHeight, 0);
@@ -103,7 +103,7 @@ export const scheduleImage = async (data, { start, end }, instructorId) => {
 
   rect(0, 0, width, height, '#eef2eb');
   rect(0, 0, width, titleHeight, palette.strong);
-  text('Horario de prácticas', margin, 44, width / 2 - margin, 'bold 30px', paper);
+  text(title, margin, 44, width / 2 - margin, 'bold 30px', paper);
   text(data.instructor, width - margin, 44, width / 2 - margin, 'bold 24px', paper, 'right');
 
   let y = titleHeight + margin;
@@ -115,7 +115,7 @@ export const scheduleImage = async (data, { start, end }, instructorId) => {
     rect(margin, y, boardWidth, total, paper);
     text(dateRangeLabel(weekStart, weekEnd), margin + 13, y + 31, boardWidth - 26, 'bold 26px');
     const blocks = sessions.reduce((sum, entry) => sum + entry.bloques, 0);
-    text(sessions.length + (sessions.length === 1 ? ' clase' : ' clases') + ' · ' + blockLabel(blocks),
+    text(sessions.length + ' ' + sessionLabel + (sessions.length === 1 ? '' : 's') + ' · ' + blockLabel(blocks),
       margin + 13, y + 52, boardWidth - 26, '15px', muted);
 
     const weekdayY = y + weekHeader;

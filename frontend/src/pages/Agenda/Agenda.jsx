@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, NavLink, useSearchParams } from 'react-router-dom';
 import {
   HiOutlineCalendar, HiOutlineChartBar, HiOutlineChevronLeft, HiOutlineChevronRight, HiOutlineDotsVertical, HiOutlineDownload, HiOutlineLockClosed,
   HiOutlinePencil, HiOutlinePlus,
@@ -18,7 +18,7 @@ import './agenda.css';
 const overlaps = (classes, start, end) => classes.some((session) =>
   session.inicio.slice(0, 5) < end && session.termino.slice(0, 5) > start);
 
-const DayColumn = ({ date, period, classes, blocks, lunch, today, active, canBook, onOpen, onOpenBlock }) => {
+const DayColumn = ({ date, period, classes, blocks, lunch, today, active, canBook, onOpen, onOpenBlock, psicotecnicos }) => {
   const morning = period === 'morning';
   const saturday = weekday(date) === 'sábado';
   const lunchEnd = lunch.termino.slice(0, 5);
@@ -37,7 +37,7 @@ const DayColumn = ({ date, period, classes, blocks, lunch, today, active, canBoo
     const firstBlockEnd = endTime(start, 1);
     const secondBlockEnd = endTime(start, 2);
     if (overlaps(occupied, start, firstBlockEnd)) continue;
-    const bloques = overlaps(occupied, start, secondBlockEnd) ? 1 : 2;
+    const bloques = psicotecnicos || overlaps(occupied, start, secondBlockEnd) ? 1 : 2;
     entries.push({ start, available: { fecha: date, inicio: start, bloques } });
   }
   entries.sort((a, b) => a.start.localeCompare(b.start));
@@ -55,7 +55,7 @@ const DayColumn = ({ date, period, classes, blocks, lunch, today, active, canBoo
       ) : session ? (
         <div className="agenda-session-card" key={session.id}>
           <button type="button" className="agenda-session" onClick={() => onOpen(session)}
-            aria-label={'Ver clase de ' + session.alumno.nombre + ', ' + weekday(date) + ' a las ' + start}>
+            aria-label={(psicotecnicos ? 'Ver cita de ' : 'Ver clase de ') + session.alumno.nombre + ', ' + weekday(date) + ' a las ' + start}>
             <span className="agenda-session-time">{start}–{session.termino.slice(0, 5)}</span>
             <strong>{session.alumno.nombre}</strong>
             <span className="agenda-session-blocks">{blockLabel(session.bloques)}{session.realizada && ' · Realizada'}</span>
@@ -76,7 +76,7 @@ const DayColumn = ({ date, period, classes, blocks, lunch, today, active, canBoo
   );
 };
 
-const Agenda = () => {
+const Agenda = ({ psicotecnicos = false }) => {
   const [params, setParams] = useSearchParams();
   const today = todayInChile();
   const thisWeek = mondayOf(today);
@@ -95,47 +95,49 @@ const Agenda = () => {
   const [showMonthlyReport, setShowMonthlyReport] = useState(false);
   const [editingLunch, setEditingLunch] = useState(false);
   const [notice, setNotice] = useState('');
+  const endpoint = psicotecnicos ? '/agenda/psicotecnicos' : '/agenda';
+  const scheduleId = psicotecnicos ? 'psicotecnicos' : selectedInstructor;
   const days = weekDays(week);
-  const requestKey = week + ':' + selectedInstructor + ':' + reload;
+  const requestKey = week + ':' + scheduleId + ':' + reload;
   const weekResult = result?.key === requestKey ? result : null;
 
   useEffect(() => {
     const controller = new AbortController();
-    api.get('/agenda/opciones', { signal: controller.signal })
+    api.get(endpoint + '/opciones', { signal: controller.signal })
       .then(({ data }) => {
         setOptions(data);
-        setSelectedInstructor(String(data.instructores[0]?.id || ''));
+        setSelectedInstructor(String(data.instructores?.[0]?.id || ''));
       })
       .catch(() => { if (!controller.signal.aborted) setOptionsError(true); });
     return () => controller.abort();
-  }, [optionsVersion]);
+  }, [endpoint, optionsVersion]);
 
   useEffect(() => {
-    if (!selectedInstructor) return undefined;
+    if (!scheduleId) return undefined;
     const controller = new AbortController();
     const config = {
-      params: { semana: week, instructor_id: selectedInstructor },
+      params: { semana: week, ...(psicotecnicos ? {} : { instructor_id: selectedInstructor }) },
       signal: controller.signal,
     };
-    Promise.all([api.get('/agenda', config), api.get('/agenda/bloqueos', config), api.get('/agenda/colacion', config)])
+    Promise.all([api.get(endpoint, config), api.get(endpoint + '/bloqueos', config), api.get(endpoint + '/colacion', config)])
       .then(([classes, blocks, lunch]) => {
         if (!controller.signal.aborted) setResult({ key: requestKey, classes: classes.data, blocks: blocks.data, lunch: lunch.data });
       })
       .catch(() => { if (!controller.signal.aborted) setResult({ key: requestKey, error: true }); });
     return () => controller.abort();
-  }, [week, selectedInstructor, requestKey]);
+  }, [endpoint, psicotecnicos, scheduleId, week, selectedInstructor, requestKey]);
 
   useEffect(() => {
     const studentId = params.get('alumno');
-    if (!studentId || !options?.instructores.length) return;
+    if (!studentId || !options || (!psicotecnicos && !options.instructores.length)) return;
     const student = options.alumnos.find(({ id }) => String(id) === studentId);
     if (student) {
-      setBooking({ alumno_id: student.id, instructor_id: student.instructor_id, fecha: activeDay, inicio: '08:15', bloques: 2 });
+      setBooking({ alumno_id: student.id, instructor_id: student.instructor_id, fecha: activeDay, inicio: '08:15', bloques: psicotecnicos ? 1 : 2 });
     }
     const next = new URLSearchParams(params);
     next.delete('alumno');
     setParams(next, { replace: true });
-  }, [params, setParams, options, activeDay]);
+  }, [params, setParams, options, activeDay, psicotecnicos]);
 
   const moveTo = (date) => {
     setWeek(mondayOf(date));
@@ -144,54 +146,58 @@ const Agenda = () => {
   };
 
   const save = async (data) => {
-    if (booking.id) await api.put('/agenda/' + booking.id, data);
-    else await api.post('/agenda', data);
+    if (booking.id) await api.put(endpoint + '/' + booking.id, data);
+    else await api.post(endpoint, data);
     moveTo(data.sesiones[0].fecha);
-    setSelectedInstructor(String(data.instructor_id));
-    setNotice(booking.moveOnly ? 'Horario movido.' : booking.id ? 'Clase actualizada.' :
-      data.sesiones.length === 1 ? 'Clase agendada.' : data.sesiones.length + ' clases agendadas.');
+    if (!psicotecnicos) setSelectedInstructor(String(data.instructor_id));
+    const label = psicotecnicos ? 'Cita' : 'Clase';
+    setNotice(booking.moveOnly ? 'Horario movido.' : booking.id ? label + ' actualizada.' :
+      data.sesiones.length === 1 ? label + ' agendada.' : data.sesiones.length + ' ' + label.toLowerCase() + 's agendadas.');
     setReload((current) => current + 1);
     setBooking(null);
   };
 
   const remove = async (id = booking.id, fromDetails = false) => {
-    await api.delete('/agenda/' + id);
-    setNotice(fromDetails ? 'Horario eliminado.' : 'Clase cancelada.');
+    await api.delete(endpoint + '/' + id);
+    setNotice(fromDetails ? 'Horario eliminado.' : psicotecnicos ? 'Cita cancelada.' : 'Clase cancelada.');
     setReload((current) => current + 1);
     setBooking(null);
   };
 
   const saveBlock = async (data) => {
-    await api.post('/agenda/bloqueos', { ...data, semana: week, instructor_id: Number(selectedInstructor) });
+    await api.post(endpoint + '/bloqueos', { ...data, semana: week, ...(psicotecnicos ? {} : { instructor_id: Number(selectedInstructor) }) });
     setActiveDay(data.fechas[0]);
     setNotice(data.fechas.length === 1 ? 'Horario bloqueado.' : 'Horarios bloqueados.');
     setReload((current) => current + 1);
   };
 
   const removeBlock = async (id) => {
-    await api.delete('/agenda/bloqueos/' + id);
+    await api.delete(endpoint + '/bloqueos/' + id);
     setNotice('Horario desbloqueado.');
     setReload((current) => current + 1);
   };
 
   const saveLunch = async (lunch) => {
-    const { data } = await api.put('/agenda/colacion', { ...lunch, semana: week, instructor_id: Number(selectedInstructor) });
+    const { data } = await api.put(endpoint + '/colacion', {
+      ...lunch, semana: week, ...(psicotecnicos ? {} : { instructor_id: Number(selectedInstructor) }),
+    });
     setResult((current) => current?.key === requestKey ? { ...current, lunch: data } : current);
     setNotice('Horario de colación actualizado.');
   };
 
   const markRealization = async (realizada) => {
     const id = selectedSession.id;
-    const { data } = await api.put('/agenda/' + id + '/realizacion', { realizada });
+    const { data } = await api.put(endpoint + '/' + id + '/realizacion', { realizada });
     setSelectedSession((current) => current?.id === id ? { ...current, realizada: data.realizada } : current);
     setResult((current) => current?.key === requestKey && current.classes
       ? { ...current, classes: current.classes.map((session) => session.id === id ? { ...session, realizada: data.realizada } : session) }
       : current);
   };
 
-  const instructorName = options?.instructores.find(({ id }) => String(id) === selectedInstructor)?.nombre;
-  const palette = instructorPalette(selectedInstructor);
-  const canBook = Boolean(selectedInstructor && options?.alumnos.length);
+  const scheduleName = psicotecnicos ? 'Psicotécnicos' : options?.instructores.find(({ id }) => String(id) === selectedInstructor)?.nombre;
+  const paletteId = psicotecnicos ? 3 : selectedInstructor;
+  const palette = instructorPalette(paletteId);
+  const canBook = Boolean(scheduleId && options?.alumnos.length);
   const openSlot = (slot) => {
     if (slot.id) setSelectedSession(slot);
     else setBooking(slot);
@@ -201,22 +207,27 @@ const Agenda = () => {
 
   return (
     <div className="agenda-page">
+      <nav className="agenda-sections" aria-label="Agendas">
+        <NavLink to="/agenda" end className={({ isActive }) => isActive ? 'btn-primary' : 'btn-secondary'}>Prácticas</NavLink>
+        <NavLink to="/agenda/psicotecnicos" className={({ isActive }) => isActive ? 'btn-primary' : 'btn-secondary'}>Psicotécnicos</NavLink>
+      </nav>
       <header className="agenda-heading">
         <div>
-          <h1 className="page-title">Agenda de prácticas</h1>
-          <p>Organiza las clases por instructor y reserva bloques de 45 minutos por alumno.</p>
+          <h1 className="page-title">{psicotecnicos ? 'Agenda de psicotécnicos' : 'Agenda de prácticas'}</h1>
+          <p>{psicotecnicos ? 'Reserva citas de psicotécnico para los alumnos en bloques de 45 minutos.' :
+            'Organiza las clases por instructor y reserva bloques de 45 minutos por alumno.'}</p>
         </div>
         <div className="agenda-actions">
-          <button type="button" className="btn-secondary agenda-new" disabled={!selectedInstructor} onClick={() => setShowExport(true)}>
+          <button type="button" className="btn-secondary agenda-new" disabled={!scheduleId} onClick={() => setShowExport(true)}>
             <HiOutlineDownload aria-hidden="true" /> Exportar horario
           </button>
-          <button type="button" className="btn-secondary agenda-new" disabled={!selectedInstructor}
+          <button type="button" className="btn-secondary agenda-new" disabled={!scheduleId}
             onClick={() => setBlockDialog({})}>
             <HiOutlineLockClosed aria-hidden="true" /> Bloquear horario
           </button>
           <button type="button" className="btn-primary agenda-new" disabled={!canBook}
-            onClick={() => setBooking({ fecha: activeDay, inicio: '08:15', bloques: 2 })}>
-            <HiOutlinePlus aria-hidden="true" /> Agendar clases
+            onClick={() => setBooking({ fecha: activeDay, inicio: '08:15', bloques: psicotecnicos ? 1 : 2 })}>
+            <HiOutlinePlus aria-hidden="true" /> {psicotecnicos ? 'Agendar psicotécnico' : 'Agendar clases'}
           </button>
         </div>
       </header>
@@ -237,19 +248,21 @@ const Agenda = () => {
             </div>
             <div>
               <h2>{weekLabel(days)}</h2>
-              {sessions && <p>{sessions.length} {sessions.length === 1 ? 'clase' : 'clases'} · {blockLabel(weekBlocks)}</p>}
+              {sessions && <p>{sessions.length} {psicotecnicos ? 'cita' : 'clase'}{sessions.length !== 1 && 's'} · {blockLabel(weekBlocks)}</p>}
             </div>
             <button type="button" className="agenda-today" onClick={() => moveTo(today)}>Hoy</button>
           </div>
           <div className="agenda-actions">
-            <label className="agenda-instructor">
-            <span>Instructor</span>
-            <select className="select-field" aria-label="Instructor" value={selectedInstructor} disabled={!options?.instructores.length}
-              onChange={(event) => { setSelectedInstructor(event.target.value); setNotice(''); }}>
-              {!options?.instructores.length && <option value="">Sin instructor</option>}
-              {options?.instructores.map(({ id, nombre }) => <option key={id} value={id}>{nombre}</option>)}
-            </select>
-            </label>
+            {!psicotecnicos && (
+              <label className="agenda-instructor">
+                <span>Instructor</span>
+                <select className="select-field" aria-label="Instructor" value={selectedInstructor} disabled={!options?.instructores.length}
+                  onChange={(event) => { setSelectedInstructor(event.target.value); setNotice(''); }}>
+                  {!options?.instructores.length && <option value="">Sin instructor</option>}
+                  {options?.instructores.map(({ id, nombre }) => <option key={id} value={id}>{nombre}</option>)}
+                </select>
+              </label>
+            )}
             <button type="button" className="btn-secondary agenda-report-button" onClick={() => setShowMonthlyReport(true)}>
               <HiOutlineChartBar aria-hidden="true" /> Reporte mensual
             </button>
@@ -258,7 +271,7 @@ const Agenda = () => {
 
         {optionsError && (
           <div className="agenda-placeholder">
-            <p>No se pudieron cargar los alumnos y los instructores.</p>
+            <p>{psicotecnicos ? 'No se pudieron cargar los alumnos.' : 'No se pudieron cargar los alumnos y los instructores.'}</p>
             <button type="button" className="btn-secondary" onClick={() => {
               setOptionsError(false);
               setOptionsVersion((current) => current + 1);
@@ -266,9 +279,9 @@ const Agenda = () => {
           </div>
         )}
         {!options && !optionsError && <p className="agenda-placeholder" role="status">Cargando agenda…</p>}
-        {options && !selectedInstructor && <p className="agenda-placeholder">Para empezar, registra un <Link to="/instructores">instructor</Link>.</p>}
-        {options && selectedInstructor && !canBook && <p className="agenda-placeholder">Registra un <Link to="/alumnos">alumno</Link> para agendar clases.</p>}
-        {selectedInstructor && !weekResult && <p className="agenda-placeholder" role="status">Cargando semana…</p>}
+        {options && !scheduleId && <p className="agenda-placeholder">Para empezar, registra un <Link to="/instructores">instructor</Link>.</p>}
+        {options && scheduleId && !canBook && <p className="agenda-placeholder">Registra un <Link to="/alumnos">alumno</Link> para agendar {psicotecnicos ? 'citas' : 'clases'}.</p>}
+        {scheduleId && !weekResult && <p className="agenda-placeholder" role="status">Cargando semana…</p>}
         {weekResult?.error && (
           <div className="agenda-placeholder">
             <p>No se pudo cargar esta semana.</p>
@@ -291,7 +304,7 @@ const Agenda = () => {
             </div>
             <div className="agenda-lanes">
               {days.map((date) => <DayColumn key={date} date={date} today={today} active={date === activeDay} canBook={canBook}
-                period="morning" classes={sessions.filter((session) => session.fecha === date)}
+                period="morning" psicotecnicos={psicotecnicos} classes={sessions.filter((session) => session.fecha === date)}
                 blocks={weekResult.blocks.filter((block) => block.fecha === date)} lunch={weekResult.lunch}
                 onOpen={openSlot} onOpenBlock={(block) => setBlockDialog({ block })} />)}
             </div>
@@ -304,29 +317,31 @@ const Agenda = () => {
             </div>
             <div className="agenda-lanes">
               {days.map((date) => <DayColumn key={date} date={date} today={today} active={date === activeDay} canBook={canBook}
-                period="afternoon" classes={sessions.filter((session) => session.fecha === date)}
+                period="afternoon" psicotecnicos={psicotecnicos} classes={sessions.filter((session) => session.fecha === date)}
                 blocks={weekResult.blocks.filter((block) => block.fecha === date)} lunch={weekResult.lunch}
                 onOpen={openSlot} onOpenBlock={(block) => setBlockDialog({ block })} />)}
             </div>
           </>
         )}
       </section>
-      {showExport && <ExportScheduleDialog instructor={instructorName} instructorId={selectedInstructor}
+      {showExport && <ExportScheduleDialog instructor={scheduleName} instructorId={selectedInstructor}
+        endpoint={endpoint} paletteId={paletteId} psicotecnicos={psicotecnicos}
         week={week} activeDay={activeDay} onClose={() => setShowExport(false)} />}
-      {showMonthlyReport && <MonthlyReportDialog initialMonth={activeDay.slice(0, 7)} onClose={() => setShowMonthlyReport(false)} />}
-      {editingLunch && <LunchDialog instructor={instructorName} days={days} lunch={weekResult.lunch}
+      {showMonthlyReport && <MonthlyReportDialog initialMonth={activeDay.slice(0, 7)} endpoint={endpoint}
+        psicotecnicos={psicotecnicos} onClose={() => setShowMonthlyReport(false)} />}
+      {editingLunch && <LunchDialog instructor={scheduleName} days={days} lunch={weekResult.lunch}
         onSave={saveLunch} onClose={() => setEditingLunch(false)} />}
-      {blockDialog && <BlockDialog block={blockDialog.block} instructor={instructorName}
+      {blockDialog && <BlockDialog block={blockDialog.block} instructor={scheduleName}
         days={days} activeDay={activeDay} onSave={saveBlock} onRemove={removeBlock} onClose={() => setBlockDialog(null)} />}
-      {selectedSession && <SessionDetails session={selectedSession}
-        instructor={options?.instructores.find(({ id }) => id === selectedSession.instructor_id)?.nombre}
+      {selectedSession && <SessionDetails session={selectedSession} psicotecnicos={psicotecnicos}
+        instructor={options?.instructores?.find(({ id }) => id === selectedSession.instructor_id)?.nombre}
         onRealization={markRealization}
         onDelete={() => remove(selectedSession.id, true)}
         onClose={() => setSelectedSession(null)} onEdit={(moveOnly) => {
           setBooking({ ...selectedSession, moveOnly });
           setSelectedSession(null);
         }} />}
-      {booking && <BookingDialog booking={booking} selectedInstructor={selectedInstructor} days={days}
+      {booking && <BookingDialog booking={booking} selectedInstructor={selectedInstructor} days={days} psicotecnicos={psicotecnicos}
         options={options} onClose={() => setBooking(null)} onSave={save} onDelete={remove} />}
     </div>
   );

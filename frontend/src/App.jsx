@@ -53,7 +53,8 @@ const App = () => {
             }
           >
             <Route index element={<Dashboard />} />
-            <Route path="agenda" element={<Agenda />} />
+            <Route path="agenda" element={<Agenda key="practicas" />} />
+            <Route path="agenda/psicotecnicos" element={<Agenda key="psicotecnicos" psicotecnicos />} />
             <Route path="alumnos" element={<AlumnosList />} />
             <Route path="alumnos/:id" element={<AlumnoDetail />} />
             <Route path="instructores" element={<InstructoresList />} />

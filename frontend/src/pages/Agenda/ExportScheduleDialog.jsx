@@ -23,7 +23,7 @@ const fileName = (instructor, start, end) => {
   return 'horario-' + slug + '-' + start + '-a-' + end + '.png';
 };
 
-const ExportScheduleDialog = ({ instructor, instructorId, week, activeDay, onClose }) => {
+const ExportScheduleDialog = ({ instructor, instructorId, week, activeDay, onClose, endpoint, paletteId, psicotecnicos }) => {
   const modal = useRef(null);
   const title = useId();
   const [period, setPeriod] = useState('week');
@@ -34,6 +34,7 @@ const ExportScheduleDialog = ({ instructor, instructorId, week, activeDay, onClo
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const range = periodRange(period, week, firstDate, count, month);
+  const scheduleTitle = psicotecnicos ? 'Horario de psicotécnicos' : 'Horario de prácticas';
 
   useEffect(() => {
     const dialog = modal.current;
@@ -65,14 +66,14 @@ const ExportScheduleDialog = ({ instructor, instructorId, week, activeDay, onClo
     setError('');
     try {
       const { start, end } = range;
-      const { data } = await api.get('/agenda/exportacion', {
-        params: { instructor_id: instructorId, desde: start, hasta: end },
+      const { data } = await api.get(endpoint + '/exportacion', {
+        params: { desde: start, hasta: end, ...(psicotecnicos ? {} : { instructor_id: instructorId }) },
       });
       if (!data.clases.length) {
-        setError('El instructor no tiene clases agendadas en este período.');
+        setError(psicotecnicos ? 'No hay citas agendadas en este período.' : 'El instructor no tiene clases agendadas en este período.');
         return;
       }
-      const image = await scheduleImage(data, range, instructorId);
+      const image = await scheduleImage(data, range, paletteId, scheduleTitle, psicotecnicos ? 'cita' : 'clase');
       const file = new File([image], fileName(data.instructor, start, end), { type: 'image/png' });
       setPreview({ file, url: URL.createObjectURL(image) });
     } catch (failure) {
@@ -85,7 +86,7 @@ const ExportScheduleDialog = ({ instructor, instructorId, week, activeDay, onClo
   const share = async () => {
     setError('');
     try {
-      await navigator.share({ files: [preview.file], title: 'Horario de prácticas' });
+      await navigator.share({ files: [preview.file], title: scheduleTitle });
     } catch (failure) {
       if (failure.name !== 'AbortError') setError('No se pudo compartir la imagen. Puedes descargarla y adjuntarla.');
     }
@@ -131,7 +132,7 @@ const ExportScheduleDialog = ({ instructor, instructorId, week, activeDay, onClo
           {error && <p className="agenda-error agenda-export-error" role="alert">{error}</p>}
           {preview && (
             <div className="agenda-export-preview" tabIndex={0} role="region" aria-label="Vista previa desplazable">
-              <img src={preview.url} alt={'Horario de prácticas del instructor ' + instructor} />
+              <img src={preview.url} alt={psicotecnicos ? scheduleTitle : scheduleTitle + ' del instructor ' + instructor} />
             </div>
           )}
         </fieldset>
