@@ -170,9 +170,15 @@ const start = async () => {
       }
       const practiceTable = ClasePractica.getTableName();
       const practiceColumns = await schema.describeTable(practiceTable);
-      if (!practiceColumns.observaciones) {
-        await schema.addColumn(practiceTable, 'observaciones', ClasePractica.rawAttributes.observaciones).catch((error) => {
+      for (const field of ['observaciones', 'nombre_particular', 'tipo_clase']) {
+        if (practiceColumns[field]) continue;
+        await schema.addColumn(practiceTable, field, ClasePractica.rawAttributes[field]).catch((error) => {
           if (error.original?.code !== 'ER_DUP_FIELDNAME') throw error;
+        });
+      }
+      if (!practiceColumns.alumno_id.allowNull) {
+        await schema.changeColumn(practiceTable, 'alumno_id', {
+          type: ClasePractica.rawAttributes.alumno_id.type, allowNull: true,
         });
       }
       console.log(`✅ Modelos sincronizados con la base de datos${syncAlter ? ' (alter)' : ''}`);

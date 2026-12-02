@@ -30,8 +30,8 @@ export const toMinutes = (time) => {
   return hours * 60 + minutes;
 };
 
-export const endTime = (start, blocks) => {
-  const end = toMinutes(start) + Number(blocks) * 45;
+export const endTime = (start, blocks, minutesPerBlock = 45) => {
+  const end = toMinutes(start) + Number(blocks) * minutesPerBlock;
   if (!Number.isInteger(Number(blocks)) || Number(blocks) < 1 || !Number.isFinite(end) || end >= 1440) return '';
   return String(Math.floor(end / 60)).padStart(2, '0') + ':' + String(end % 60).padStart(2, '0');
 };
@@ -56,4 +56,16 @@ export const slotTimes = {
 
 export const blockLabel = (blocks) => blocks + (Number(blocks) === 1 ? ' bloque' : ' bloques');
 
-export const sessionName = ({ alumno, nombre_particular }) => alumno?.nombre || nombre_particular || 'Atención particular';
+export const classTypes = {
+  regular: { label: 'Clase regular' },
+  extra: { label: 'Clase extra', minutes: 45 },
+  extra_extendida: { label: 'Clase extra extendida', minutes: 60 },
+};
+
+export const sessionDurationLabel = ({ tipo_clase, bloques }) => {
+  const type = classTypes[tipo_clase];
+  return type?.minutes ? type.label + ' · ' + type.minutes + ' min' : blockLabel(bloques);
+};
+
+export const sessionName = ({ alumno, nombre_particular }, psicotecnicos) =>
+  alumno?.nombre || nombre_particular || (psicotecnicos ? 'Atención particular' : 'Alumno sin registrar');

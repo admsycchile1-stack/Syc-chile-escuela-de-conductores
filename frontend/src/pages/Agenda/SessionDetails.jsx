@@ -2,12 +2,12 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { HiOutlineCheckCircle, HiOutlineMail, HiOutlinePhone, HiOutlineX } from 'react-icons/hi';
 import { formatDate } from '../../utils/formatters';
-import { blockLabel, sessionName, todayInChile, weekday } from './calendar';
+import { sessionDurationLabel, sessionName, todayInChile, weekday } from './calendar';
 
 const SessionDetails = ({ session, instructor, onClose, onEdit, onRealization, onDelete, psicotecnicos }) => {
   const dialog = useRef(null);
   const titleId = useId();
-  const { alumno, fecha, inicio, termino, bloques, realizada, observaciones } = session;
+  const { alumno, fecha, inicio, termino, realizada, observaciones } = session;
   const label = psicotecnicos ? 'Cita' : 'Clase';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -59,28 +59,34 @@ const SessionDetails = ({ session, instructor, onClose, onEdit, onRealization, o
       }}>
       <header className="agenda-dialog-header">
         <div>
-          <h2 id={titleId}>{sessionName(session)}</h2>
-          <p>{weekday(fecha)} {formatDate(fecha)} · {inicio.slice(0, 5)}–{termino.slice(0, 5)} · {blockLabel(bloques)}</p>
-          {!alumno && session.nombre_particular && <p>Atención particular</p>}
+          <h2 id={titleId}>{sessionName(session, psicotecnicos)}</h2>
+          <p>{weekday(fecha)} {formatDate(fecha)} · {inicio.slice(0, 5)}–{termino.slice(0, 5)} · {sessionDurationLabel(session)}</p>
+          {!alumno && session.nombre_particular && <p>{psicotecnicos ? 'Atención particular' : 'Alumno sin registrar'}</p>}
         </div>
         <button type="button" className="agenda-icon-button" onClick={() => close(onClose)} disabled={busy} aria-label="Cerrar"><HiOutlineX /></button>
       </header>
-      {alumno && <dl className="agenda-contact">
-        <div>
-          <dt><HiOutlineMail aria-hidden="true" /> Correo electrónico</dt>
-          <dd>{email ? (
-            <a href={'mailto:' + encodeURIComponent(email).replace('%40', '@')}>{email}</a>
-          ) : 'Sin correo registrado'}</dd>
-        </div>
-        <div>
-          <dt><HiOutlinePhone aria-hidden="true" /> Teléfono</dt>
-          <dd>{dial && /^\+?\d+$/.test(dial) ? (
-            <a href={'tel:' + dial}>{phone}</a>
-          ) : phone || 'Sin teléfono registrado'}</dd>
-        </div>
-        {instructor && <div><dt>Instructor de la clase</dt><dd>{instructor}</dd></div>}
-        {observaciones && <div><dt>Observaciones</dt><dd className="whitespace-pre-wrap">{observaciones}</dd></div>}
-      </dl>}
+      {(alumno || instructor || observaciones) && (
+        <dl className="agenda-contact">
+          {alumno && (
+            <>
+              <div>
+                <dt><HiOutlineMail aria-hidden="true" /> Correo electrónico</dt>
+                <dd>{email ? (
+                  <a href={'mailto:' + encodeURIComponent(email).replace('%40', '@')}>{email}</a>
+                ) : 'Sin correo registrado'}</dd>
+              </div>
+              <div>
+                <dt><HiOutlinePhone aria-hidden="true" /> Teléfono</dt>
+                <dd>{dial && /^\+?\d+$/.test(dial) ? (
+                  <a href={'tel:' + dial}>{phone}</a>
+                ) : phone || 'Sin teléfono registrado'}</dd>
+              </div>
+            </>
+          )}
+          {instructor && <div><dt>Instructor de la clase</dt><dd>{instructor}</dd></div>}
+          {observaciones && <div><dt>Observaciones</dt><dd className="whitespace-pre-wrap">{observaciones}</dd></div>}
+        </dl>
+      )}
       <div className="agenda-realization">
         <p role="status"><HiOutlineCheckCircle aria-hidden="true" /> {label} {realizada ? 'realizada' : 'agendada'}</p>
         {fecha <= todayInChile() && (

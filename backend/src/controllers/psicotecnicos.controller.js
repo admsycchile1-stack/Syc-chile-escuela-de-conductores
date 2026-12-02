@@ -1,6 +1,6 @@
 const { Op, Transaction } = require('sequelize');
 const { sequelize, Alumno, ClasePractica, CitaPsicotecnico, BloqueoPsicotecnico, SemanaPsicotecnico } = require('../models');
-const { AgendaError, readDate, readId, parseSession, replyError, weekEnd, parseBlock } = require('../utils/agenda');
+const { AgendaError, readDate, readId, bookingPerson, parseSession, replyError, weekEnd, parseBlock } = require('../utils/agenda');
 const { defaultBreak, todayInChile, mondayForDate, validTime, sameBreak, overlappingTime, breakTimes } = require('../utils/colaciones');
 
 const order = [['fecha', 'ASC'], ['inicio', 'ASC']];
@@ -88,23 +88,12 @@ const updateBreak = handle(async (req, res) => {
 });
 
 async function save(body, id) {
-  const { particular, sesiones } = body || {};
-  if (particular != null && typeof particular !== 'boolean') {
-    throw new AgendaError(400, 'El tipo de cita no es válido.');
-  }
-  const alumno_id = particular ? null : readId(body?.alumno_id);
-  const guestName = body?.nombre_particular;
-  if (particular && body.alumno_id != null) {
-    throw new AgendaError(400, 'Selecciona un alumno registrado o una atención particular.');
-  }
-  if (particular && guestName != null && (typeof guestName !== 'string' || guestName.trim().length > 150)) {
-    throw new AgendaError(400, 'El nombre de la atención particular admite hasta 150 caracteres.');
-  }
-  if (!particular && !alumno_id) throw new AgendaError(400, 'Selecciona un alumno o una atención particular.');
+  const { sesiones } = body || {};
+  const person = bookingPerson(body, 'una atención particular');
+  const { alumno_id } = person;
   if (!Array.isArray(sesiones) || !sesiones.length || sesiones.length > (id ? 1 : 6)) {
     throw new AgendaError(400, 'Selecciona de uno a seis días para agendar.');
   }
-  const person = { alumno_id, nombre_particular: particular ? guestName?.trim() || null : null };
   const entries = sesiones.map((session) => parseSession(session, 'La cita'));
   for (const { fecha, inicio, termino } of entries) {
     const hours = hoursByDay[readDate(fecha).getUTCDay()];

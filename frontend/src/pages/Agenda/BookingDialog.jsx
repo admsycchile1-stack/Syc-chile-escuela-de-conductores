@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { HiOutlinePlus, HiOutlineX, HiOutlineTrash } from 'react-icons/hi';
 import StudentPicker from './StudentPicker';
-import { addDays, blockLabel, endTime, hoursForDate, weekday } from './calendar';
+import { addDays, blockLabel, classTypes, endTime, hoursForDate, weekday } from './calendar';
 
 const sessionRow = (session, key) => ({
   key, fecha: session.fecha, inicio: session.inicio.slice(0, 5), bloques: session.bloques,
@@ -15,14 +15,17 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
   const moving = Boolean(booking.moveOnly);
   const [student, setStudent] = useState(String(booking.alumno_id || ''));
   const hasStudents = Boolean(options?.alumnos.length);
-  const [particular, setParticular] = useState(() => psicotecnicos && (editing ? !booking.alumno_id : !hasStudents));
+  const [particular, setParticular] = useState(() => editing ? !booking.alumno_id : !booking.alumno_id && !hasStudents);
   const [guestName, setGuestName] = useState(booking.nombre_particular || '');
+  const [classType, setClassType] = useState(booking.tipo_clase || 'regular');
   const [instructor, setInstructor] = useState(String(booking.instructor_id || selectedInstructor));
   const [notes, setNotes] = useState(booking.observaciones || '');
   const [rows, setRows] = useState(() => [sessionRow(booking, 0)]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const fixedMinutes = classTypes[classType].minutes;
+  const minutesPerBlock = fixedMinutes || 45;
 
   useEffect(() => {
     const modal = dialog.current;
@@ -59,8 +62,8 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
       setError('Selecciona un alumno de los resultados.');
       return;
     }
-    const sesiones = rows.map(({ fecha, inicio, bloques }) => ({ fecha, inicio, bloques: Number(bloques) }));
-    if (sesiones.some(({ inicio, bloques }) => !endTime(inicio, bloques))) {
+    const sesiones = rows.map(({ fecha, inicio, bloques }) => ({ fecha, inicio, bloques: fixedMinutes ? 1 : Number(bloques) }));
+    if (sesiones.some(({ inicio, bloques }) => !endTime(inicio, bloques, minutesPerBlock))) {
       setError((psicotecnicos ? 'Cada cita' : 'Cada clase') + ' debe terminar el mismo día y tener al menos un bloque.');
       return;
     }
@@ -88,6 +91,7 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
       const data = { ...person, sesiones };
       if (!psicotecnicos) {
         data.instructor_id = Number(instructor);
+        data.tipo_clase = classType;
         if (!moving) data.observaciones = notes.trim() || null;
       }
       await onSave(data);
@@ -108,7 +112,7 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
     }
   };
 
-  const total = rows.reduce((sum, { bloques }) => sum + Number(bloques || 0), 0);
+  const total = fixedMinutes ? rows.length : rows.reduce((sum, { bloques }) => sum + Number(bloques || 0), 0);
 
   return (
     <dialog className="agenda-dialog" ref={dialog} aria-labelledby={titleId} onCancel={(event) => {
@@ -119,26 +123,25 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
         <div>
           <h2 id={titleId}>{moving ? 'Mover horario' : editing ? 'Editar horario' : psicotecnicos ? 'Agendar psicotécnico' : 'Agendar clases'}</h2>
           <p>{moving ? (psicotecnicos ? 'Elige la nueva fecha y hora de la cita.' : 'Elige la nueva fecha, hora o instructor para esta clase.') :
-            'Cada bloque dura 45 minutos. Los bloques del mismo día son seguidos.'}</p>
+            fixedMinutes ? 'Duración por clase: ' + fixedMinutes + ' minutos.' :
+              'Cada bloque dura 45 minutos. Los bloques del mismo día son seguidos.'}</p>
         </div>
         <button className="agenda-icon-button" type="button" onClick={onClose} disabled={busy} aria-label="Cerrar"><HiOutlineX /></button>
       </header>
       <form onSubmit={submit} className="agenda-form">
         {error && <p className="agenda-error" role="alert">{error}</p>}
         <fieldset disabled={busy} className="agenda-form-fields">
-          {psicotecnicos && (
-            <label>
-              <span className="label-field">Tipo de cita</span>
-              <select className="select-field" value={particular ? 'particular' : 'alumno'} disabled={moving}
-                onChange={(event) => {
-                  setParticular(event.target.value === 'particular');
-                  setError('');
-                }}>
-                <option value="alumno" disabled={!hasStudents}>Alumno registrado</option>
-                <option value="particular">Atención particular</option>
-              </select>
-            </label>
-          )}
+          <label>
+            <span className="label-field">{psicotecnicos ? 'Tipo de cita' : 'Tipo de alumno'}</span>
+            <select className="select-field" value={particular ? 'particular' : 'alumno'} disabled={moving}
+              onChange={(event) => {
+                setParticular(event.target.value === 'particular');
+                setError('');
+              }}>
+              <option value="alumno" disabled={!hasStudents}>Alumno registrado</option>
+              <option value="particular">{psicotecnicos ? 'Atención particular' : 'Alumno sin registrar'}</option>
+            </select>
+          </label>
           <div className={psicotecnicos ? undefined : 'agenda-form-people'}>
             {particular ? (
               <label>
@@ -161,6 +164,19 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
               </div>
             )}
           </div>
+          {!psicotecnicos && (
+            <label>
+              <span className="label-field">Tipo de clase</span>
+              <select className="select-field" value={classType} disabled={moving} onChange={(event) => {
+                setClassType(event.target.value);
+                setError('');
+              }}>
+                {Object.entries(classTypes).map(([value, { label, minutes }]) => (
+                  <option key={value} value={value}>{label}{minutes ? ' · ' + minutes + ' min' : ''}</option>
+                ))}
+              </select>
+            </label>
+          )}
           {!editing && (
             <div>
               <p className="label-field">Días de esta semana</p>
@@ -180,9 +196,15 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
                   onChange={(event) => changeRow(key, 'fecha', event.target.value)} /></label>
                 <label><span className="label-field">Inicio</span><input type="time" className="input-field" required value={inicio}
                   onChange={(event) => changeRow(key, 'inicio', event.target.value)} /></label>
-                <label><span className="label-field">Bloques</span><input type="number" className="input-field" required min="1" max="31" value={bloques} readOnly={moving}
-                  onChange={(event) => changeRow(key, 'bloques', event.target.value)} /></label>
-                <p className="agenda-end"><span className="label-field">Término</span><output>{endTime(inicio, bloques) || '—'}</output></p>
+                {fixedMinutes ? (
+                  <p className="agenda-end"><span className="label-field">Duración</span><output>{fixedMinutes} min</output></p>
+                ) : (
+                  <label><span className="label-field">Bloques</span><input type="number" className="input-field" required min="1" max="31" value={bloques} readOnly={moving}
+                    onChange={(event) => changeRow(key, 'bloques', event.target.value)} /></label>
+                )}
+                <p className="agenda-end"><span className="label-field">Término</span>
+                  <output>{endTime(inicio, fixedMinutes ? 1 : bloques, minutesPerBlock) || '—'}</output>
+                </p>
                 <button type="button" className="agenda-icon-button" aria-label={'Quitar día ' + (index + 1)} disabled={rows.length === 1}
                   onClick={() => setRows(rows.filter((row) => row.key !== key))}><HiOutlineX /></button>
               </div>
@@ -216,7 +238,7 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
               </button>
             )
           ) : (
-            <p>{blockLabel(total)} · {total * 45} min</p>
+            <p>{fixedMinutes ? total + (total === 1 ? ' clase' : ' clases') : blockLabel(total)} · {total * minutesPerBlock} min</p>
           )}
           <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Procesando…' :
             moving ? 'Mover horario' : 'Guardar ' + (editing ? 'cambios' : psicotecnicos ? 'citas' : 'clases')}</button>

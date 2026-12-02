@@ -13,7 +13,8 @@ import MonthlyReportDialog from './MonthlyReportDialog';
 import SessionDetails from './SessionDetails';
 import { instructorPalette } from './instructorPalette';
 import {
-  addDays, appointmentStarts, blockLabel, endTime, hoursForDate, mondayOf, sessionName, slotTimes, todayInChile, weekday, weekDays, weekLabel,
+  addDays, appointmentStarts, blockLabel, endTime, hoursForDate, mondayOf, sessionDurationLabel, sessionName, slotTimes,
+  todayInChile, weekday, weekDays, weekLabel,
 } from './calendar';
 import './agenda.css';
 
@@ -28,7 +29,9 @@ const DayColumn = ({ date, period, classes, blocks, lunch, today, active, canBoo
   const times = psicotecnicos ? appointmentStarts(hours, lunch, morning)
     : saturday ? slotTimes.morning : [...slotTimes.morning, ...slotTimes.afternoon];
   const entries = classes.filter(({ inicio }) => beforeLunch(inicio) === morning)
-    .map((session) => ({ start: session.inicio.slice(0, 5), session, name: sessionName(session) }));
+    .map((session) => ({
+      start: session.inicio.slice(0, 5), session, name: sessionName(session, psicotecnicos), duration: sessionDurationLabel(session),
+    }));
   for (const block of blocks) {
     const start = block.inicio.slice(0, 5);
     if (morning ? beforeLunch(start) : block.termino.slice(0, 5) > lunchEnd) entries.push({ start, block });
@@ -48,7 +51,7 @@ const DayColumn = ({ date, period, classes, blocks, lunch, today, active, canBoo
   return (
     <div className={'agenda-lane' + (date === today ? ' is-today' : '') + (active ? ' is-active' : '')}
       aria-label={weekday(date) + ' ' + Number(date.slice(-2))}>
-      {entries.map(({ start, session, name, block, available }) => block ? (
+      {entries.map(({ start, session, name, duration, block, available }) => block ? (
         <button type="button" className="agenda-block" key={'block-' + block.id} onClick={() => onOpenBlock(block)}
           aria-label={'Ver bloqueo del ' + weekday(date) + ', ' + blockedHours(block)}>
           <strong><HiOutlineLockClosed aria-hidden="true" /> Bloqueado</strong>
@@ -58,11 +61,12 @@ const DayColumn = ({ date, period, classes, blocks, lunch, today, active, canBoo
       ) : session ? (
         <div className="agenda-session-card" key={session.id}>
           <button type="button" className="agenda-session" onClick={() => onOpen(session)}
-            aria-label={(psicotecnicos ? 'Ver cita de ' : 'Ver clase de ') + name + ', ' + weekday(date) + ' a las ' + start}>
+            aria-label={(psicotecnicos ? 'Ver cita de ' : 'Ver clase de ') + name + ', ' + weekday(date) + ' a las ' + start + ', ' + duration}>
             <span className="agenda-session-time">{start}–{session.termino.slice(0, 5)}</span>
             <strong>{name}</strong>
-            <span className="agenda-session-blocks">{blockLabel(session.bloques)}
-              {session.nombre_particular && ' · Particular'}{session.realizada && ' · Realizada'}</span>
+            <span className="agenda-session-blocks">{duration}
+              {session.nombre_particular && (psicotecnicos ? ' · Particular' : ' · Sin registrar')}
+              {session.realizada && ' · Realizada'}</span>
           </button>
           <button type="button" className="agenda-session-options" onClick={() => onOpen(session)}
             aria-label={'Opciones del horario de ' + name + ', ' + weekday(date) + ' a las ' + start}
@@ -209,7 +213,7 @@ const Agenda = ({ psicotecnicos = false }) => {
   const scheduleName = psicotecnicos ? 'Psicotécnicos' : options?.instructores.find(({ id }) => String(id) === selectedInstructor)?.nombre;
   const paletteId = psicotecnicos ? 3 : selectedInstructor;
   const palette = instructorPalette(paletteId);
-  const canBook = Boolean(scheduleId && options && (psicotecnicos ? initialStart : options.alumnos.length));
+  const canBook = Boolean(scheduleId && options && initialStart);
   const openSlot = (slot) => {
     if (slot.id) setSelectedSession(slot);
     else setBooking(slot);
@@ -293,7 +297,6 @@ const Agenda = ({ psicotecnicos = false }) => {
         )}
         {!options && !optionsError && <p className="agenda-placeholder" role="status">Cargando agenda…</p>}
         {options && !scheduleId && <p className="agenda-placeholder">Para empezar, registra un <Link to="/instructores">instructor</Link>.</p>}
-        {!psicotecnicos && options && scheduleId && !canBook && <p className="agenda-placeholder">Registra un <Link to="/alumnos">alumno</Link> para agendar clases.</p>}
         {scheduleId && !weekResult && <p className="agenda-placeholder" role="status">Cargando semana…</p>}
         {weekResult?.error && (
           <div className="agenda-placeholder">

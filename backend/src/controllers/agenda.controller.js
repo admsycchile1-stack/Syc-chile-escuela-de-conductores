@@ -5,10 +5,11 @@ const {
   defaultBreak, todayInChile, mondayForDate, validTime, sameBreak, overlappingTime, breakTimes, instructorBreak, instructorBreaks,
 } = require('../utils/colaciones');
 
-const { AgendaError, readDate, readId, parseSession, replyError, weekEnd, parseBlock } = require('../utils/agenda');
+const { AgendaError, readDate, readId, bookingPerson, parseSession, replyError, weekEnd, parseBlock } = require('../utils/agenda');
 
 const includeAlumno = { model: Alumno, as: 'alumno', attributes: ['id', 'nombre', 'email', 'telefono'] };
 const includeRealization = { model: ClasePracticaRealizacion, as: 'realizacion', required: false };
+const classDuration = { regular: null, extra: 45, extra_extendida: 60 };
 
 const weeklyScope = (week, instructorId) => {
   const start = readDate(week);
@@ -115,9 +116,9 @@ const exportSchedule = async (req, res) => {
 
     const [sessions, lunches] = await Promise.all([
       ClasePractica.findAll({
-        attributes: ['fecha', 'inicio', 'termino', 'bloques'],
+        attributes: ['fecha', 'inicio', 'termino', 'bloques', 'tipo_clase', 'nombre_particular'],
         where: { instructor_id: instructorId, fecha: { [Op.between]: [desde, hasta] } },
-        include: [{ model: Alumno, as: 'alumno', attributes: ['nombre'], required: true }],
+        include: [{ ...includeAlumno, attributes: ['nombre'] }],
         order: [['fecha', 'ASC'], ['inicio', 'ASC']],
       }),
       ColacionAgenda.findAll({
@@ -131,8 +132,9 @@ const exportSchedule = async (req, res) => {
     for (const lunch of lunches) resolvedLunches.set(lunch.semana, breakTimes(lunch));
     return res.json({
       instructor: instructor.nombre,
-      clases: sessions.map(({ fecha, inicio, termino, bloques, alumno }) =>
-        ({ fecha, inicio, termino, bloques, alumno: alumno.nombre })),
+      clases: sessions.map(({ fecha, inicio, termino, bloques, tipo_clase, alumno, nombre_particular }) => ({
+        fecha, inicio, termino, bloques, tipo_clase, alumno: alumno?.nombre || nombre_particular || 'Alumno sin registrar',
+      })),
       colacion_habitual: defaultBreak,
       colaciones: Object.fromEntries(resolvedLunches),
     });
@@ -209,32 +211,36 @@ const markRealization = async (req, res) => {
 };
 
 const save = async (body, id) => {
-  const alumno_id = readId(body?.alumno_id);
+  const person = bookingPerson(body, 'un alumno sin registrar');
+  const { alumno_id } = person;
   const instructor_id = readId(body?.instructor_id);
   const { sesiones, observaciones } = body || {};
-  if (!alumno_id || !instructor_id || !Array.isArray(sesiones) || !sesiones.length || sesiones.length > (id ? 1 : 6)) {
-    throw new AgendaError(400, 'Selecciona un alumno, un instructor y de uno a seis días para agendar.');
+  if (!instructor_id || !Array.isArray(sesiones) || !sesiones.length || sesiones.length > (id ? 1 : 6)) {
+    throw new AgendaError(400, 'Selecciona un instructor y de uno a seis días para agendar.');
   }
-  const bookingFields = { alumno_id, instructor_id };
+  const bookingFields = { ...person, instructor_id };
   if (Object.hasOwn(body, 'observaciones')) {
     if (observaciones != null && (typeof observaciones !== 'string' || observaciones.trim().length > 500)) {
       throw new AgendaError(400, 'Las observaciones admiten hasta 500 caracteres.');
     }
     bookingFields.observaciones = observaciones?.trim() || null;
   }
-  const entries = sesiones.map((session) => parseSession(session));
-  if (new Set(entries.map(({ fecha }) => fecha)).size !== entries.length) {
-    throw new AgendaError(400, 'Para cada día indica una sola hora de inicio y el total de bloques consecutivos.');
-  }
-
   return sequelize.transaction({ isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED }, async (transaction) => {
     // Lock the instructor and student first so concurrent bookings cannot pass the same overlap check.
     const lock = { transaction, lock: transaction.LOCK.UPDATE, attributes: ['id'] };
-    if (!await Instructor.findByPk(instructor_id, lock) || !await Alumno.findByPk(alumno_id, lock)) {
+    if (!await Instructor.findByPk(instructor_id, lock) || (alumno_id && !await Alumno.findByPk(alumno_id, lock))) {
       throw new AgendaError(404, 'El alumno o el instructor ya no existe.');
     }
     const existing = id ? await ClasePractica.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE }) : null;
     if (id && !existing) throw new AgendaError(404, 'La clase ya no existe.');
+    const tipo_clase = body.tipo_clase ?? existing?.tipo_clase ?? 'regular';
+    if (typeof tipo_clase !== 'string' || !Object.hasOwn(classDuration, tipo_clase)) {
+      throw new AgendaError(400, 'El tipo de clase no es válido.');
+    }
+    const entries = sesiones.map((session) => parseSession(session, 'La clase', classDuration[tipo_clase]));
+    if (new Set(entries.map(({ fecha }) => fecha)).size !== entries.length) {
+      throw new AgendaError(400, 'Para cada día indica una sola hora de inicio y el total de bloques consecutivos.');
+    }
     if (existing && entries[0].fecha > todayInChile()
       && await ClasePracticaRealizacion.findByPk(id, { transaction })) {
       throw new AgendaError(409, 'Quita la confirmación antes de reprogramar una clase realizada a una fecha futura.');
@@ -258,20 +264,20 @@ const save = async (body, id) => {
       const where = {
         fecha: entry.fecha,
         [Op.or]: [
-          { alumno_id },
+          ...(alumno_id ? [{ alumno_id }] : []),
           { instructor_id, ...overlappingTime(entry) },
         ],
       };
       if (id) where.id = { [Op.ne]: id };
       const conflict = await ClasePractica.findOne({ where, transaction });
       if (conflict) {
-        if (conflict.alumno_id === alumno_id) {
+        if (alumno_id && conflict.alumno_id === alumno_id) {
           throw new AgendaError(409, 'El alumno ya tiene una clase el ' + entry.fecha + '. Edita esa clase para añadirle bloques.');
         }
         throw new AgendaError(409, 'El instructor ya tiene una clase el ' + entry.fecha
           + ' de ' + conflict.inicio.slice(0, 5) + ' a ' + conflict.termino.slice(0, 5) + '.');
       }
-      const exam = await CitaPsicotecnico.findOne({
+      const exam = alumno_id && await CitaPsicotecnico.findOne({
         where: { alumno_id, fecha: entry.fecha, ...overlappingTime(entry) },
         transaction,
       });
@@ -289,9 +295,9 @@ const save = async (body, id) => {
     }
 
     if (existing) {
-      return [await existing.update({ ...entries[0], ...bookingFields }, { transaction })];
+      return [await existing.update({ ...entries[0], ...bookingFields, tipo_clase }, { transaction })];
     }
-    return ClasePractica.bulkCreate(entries.map((entry) => ({ ...entry, ...bookingFields })), { transaction });
+    return ClasePractica.bulkCreate(entries.map((entry) => ({ ...entry, ...bookingFields, tipo_clase })), { transaction });
   });
 };
 

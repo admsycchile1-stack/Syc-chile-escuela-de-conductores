@@ -19,11 +19,28 @@ const readId = (value) => {
   return (typeof value === 'number' || typeof value === 'string') && Number.isInteger(id) && id > 0 && id <= 2147483647 ? id : null;
 };
 
+const bookingPerson = (body, guestLabel) => {
+  const { particular, alumno_id: studentId, nombre_particular: guestName } = body || {};
+  if (particular != null && typeof particular !== 'boolean') {
+    throw new AgendaError(400, 'El tipo de reserva no es válido.');
+  }
+  if (particular) {
+    if (studentId != null) throw new AgendaError(400, 'Selecciona un alumno registrado o ' + guestLabel + '.');
+    if (guestName != null && (typeof guestName !== 'string' || guestName.trim().length > 150)) {
+      throw new AgendaError(400, 'El nombre admite hasta 150 caracteres.');
+    }
+    return { alumno_id: null, nombre_particular: guestName?.trim() || null };
+  }
+  const alumno_id = readId(studentId);
+  if (!alumno_id) throw new AgendaError(400, 'Selecciona un alumno registrado o ' + guestLabel + '.');
+  return { alumno_id, nombre_particular: null };
+};
+
 const toTime = (minutes) => [
   Math.floor(minutes / 60), minutes % 60, 0,
 ].map((value) => String(value).padStart(2, '0')).join(':');
 
-const parseSession = (session, label = 'La clase') => {
+const parseSession = (session, label = 'La clase', fixedMinutes) => {
   const { fecha, inicio, bloques } = session || {};
   const date = readDate(fecha);
   if (!date || date.getUTCDay() === 0) {
@@ -32,9 +49,10 @@ const parseSession = (session, label = 'La clase') => {
   if (!validTime(inicio) || !Number.isInteger(bloques) || bloques < 1 || bloques > 31) {
     throw new AgendaError(400, 'Indica una hora válida y al menos un bloque de 45 minutos.');
   }
+  if (fixedMinutes && bloques !== 1) throw new AgendaError(400, 'La clase extra tiene una duración fija de ' + fixedMinutes + ' minutos.');
   const [hours, minutes] = inicio.split(':').map(Number);
   const start = hours * 60 + minutes;
-  const end = start + bloques * 45;
+  const end = start + (fixedMinutes ?? bloques * 45);
   if (end >= 24 * 60) throw new AgendaError(400, label + ' debe terminar el mismo día.');
   return { fecha, inicio: toTime(start), termino: toTime(end), bloques };
 };
@@ -64,4 +82,4 @@ const parseBlock = ({ semana, fechas, inicio, termino, motivo }, end) => {
   return { inicio: inicio + ':00', termino: termino + ':00', motivo: motivo?.trim() || null };
 };
 
-module.exports = { AgendaError, readDate, readId, parseSession, replyError, weekEnd, parseBlock };
+module.exports = { AgendaError, readDate, readId, bookingPerson, parseSession, replyError, weekEnd, parseBlock };

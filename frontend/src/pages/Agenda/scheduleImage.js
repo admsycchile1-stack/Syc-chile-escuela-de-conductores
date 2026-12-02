@@ -1,4 +1,4 @@
-import { blockLabel, dateRangeLabel, mondayOf, weekday, weekDays } from './calendar';
+import { blockLabel, dateRangeLabel, mondayOf, sessionDurationLabel, weekday, weekDays } from './calendar';
 import { instructorPalette } from './instructorPalette';
 
 const width = 1256;
@@ -96,7 +96,7 @@ export const scheduleImage = async (data, { start, end }, paletteId, title = 'Ho
         ctx.font = 'bold 15px Arial, sans-serif';
         const lines = wrapName(ctx, session.alumno, textWidth);
         lines.forEach((line, index) => text(line, xText, y + 44 + index * 16, textWidth, 'bold 15px'));
-        text(blockLabel(session.bloques), xText, y + 80, textWidth, 'bold 17px', palette.strong);
+        text(sessionDurationLabel(session), xText, y + 80, textWidth, 'bold 17px', palette.strong);
       }
     }
   };
