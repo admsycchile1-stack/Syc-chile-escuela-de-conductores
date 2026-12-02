@@ -7,7 +7,7 @@ import { blockLabel, sessionName, todayInChile, weekday } from './calendar';
 const SessionDetails = ({ session, instructor, onClose, onEdit, onRealization, onDelete, psicotecnicos }) => {
   const dialog = useRef(null);
   const titleId = useId();
-  const { alumno, fecha, inicio, termino, bloques, realizada } = session;
+  const { alumno, fecha, inicio, termino, bloques, realizada, observaciones } = session;
   const label = psicotecnicos ? 'Cita' : 'Clase';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -79,6 +79,7 @@ const SessionDetails = ({ session, instructor, onClose, onEdit, onRealization, o
           ) : phone || 'Sin teléfono registrado'}</dd>
         </div>
         {instructor && <div><dt>Instructor de la clase</dt><dd>{instructor}</dd></div>}
+        {observaciones && <div><dt>Observaciones</dt><dd className="whitespace-pre-wrap">{observaciones}</dd></div>}
       </dl>}
       <div className="agenda-realization">
         <p role="status"><HiOutlineCheckCircle aria-hidden="true" /> {label} {realizada ? 'realizada' : 'agendada'}</p>

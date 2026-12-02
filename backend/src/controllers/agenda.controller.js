@@ -211,9 +211,16 @@ const markRealization = async (req, res) => {
 const save = async (body, id) => {
   const alumno_id = readId(body?.alumno_id);
   const instructor_id = readId(body?.instructor_id);
-  const { sesiones } = body || {};
+  const { sesiones, observaciones } = body || {};
   if (!alumno_id || !instructor_id || !Array.isArray(sesiones) || !sesiones.length || sesiones.length > (id ? 1 : 6)) {
     throw new AgendaError(400, 'Selecciona un alumno, un instructor y de uno a seis días para agendar.');
+  }
+  const bookingFields = { alumno_id, instructor_id };
+  if (Object.hasOwn(body, 'observaciones')) {
+    if (observaciones != null && (typeof observaciones !== 'string' || observaciones.trim().length > 500)) {
+      throw new AgendaError(400, 'Las observaciones admiten hasta 500 caracteres.');
+    }
+    bookingFields.observaciones = observaciones?.trim() || null;
   }
   const entries = sesiones.map((session) => parseSession(session));
   if (new Set(entries.map(({ fecha }) => fecha)).size !== entries.length) {
@@ -282,9 +289,9 @@ const save = async (body, id) => {
     }
 
     if (existing) {
-      return [await existing.update({ ...entries[0], alumno_id, instructor_id }, { transaction })];
+      return [await existing.update({ ...entries[0], ...bookingFields }, { transaction })];
     }
-    return ClasePractica.bulkCreate(entries.map((entry) => ({ ...entry, alumno_id, instructor_id })), { transaction });
+    return ClasePractica.bulkCreate(entries.map((entry) => ({ ...entry, ...bookingFields })), { transaction });
   });
 };
 

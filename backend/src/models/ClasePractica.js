@@ -9,6 +9,7 @@ const ClasePractica = sequelize.define('ClasePractica', {
   inicio: { type: DataTypes.TIME, allowNull: false },
   termino: { type: DataTypes.TIME, allowNull: false },
   bloques: { type: DataTypes.INTEGER, allowNull: false },
+  observaciones: { type: DataTypes.STRING(500), allowNull: true },
 }, {
   tableName: 'clases_practicas',
   indexes: [

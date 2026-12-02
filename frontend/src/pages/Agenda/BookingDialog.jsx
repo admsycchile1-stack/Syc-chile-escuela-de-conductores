@@ -18,6 +18,7 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
   const [particular, setParticular] = useState(() => psicotecnicos && (editing ? !booking.alumno_id : !hasStudents));
   const [guestName, setGuestName] = useState(booking.nombre_particular || '');
   const [instructor, setInstructor] = useState(String(booking.instructor_id || selectedInstructor));
+  const [notes, setNotes] = useState(booking.observaciones || '');
   const [rows, setRows] = useState(() => [sessionRow(booking, 0)]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -84,7 +85,12 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
     setError('');
     try {
       const person = particular ? { particular: true, nombre_particular: guestName.trim() } : { alumno_id: Number(student) };
-      await onSave({ ...person, ...(psicotecnicos ? {} : { instructor_id: Number(instructor) }), sesiones });
+      const data = { ...person, sesiones };
+      if (!psicotecnicos) {
+        data.instructor_id = Number(instructor);
+        if (!moving) data.observaciones = notes.trim() || null;
+      }
+      await onSave(data);
     } catch (failure) {
       setError(failure.response?.data?.error || 'No se pudo guardar. Intenta de nuevo.');
       setBusy(false);
@@ -186,6 +192,18 @@ const BookingDialog = ({ booking, selectedInstructor, days, options, onClose, on
             <button type="button" className="agenda-add-day" onClick={addOtherDay} disabled={rows.length >= 6}>
               <HiOutlinePlus aria-hidden="true" /> Añadir otra fecha
             </button>
+          )}
+          {!psicotecnicos && !moving && (
+            <div>
+              <label className="label-field" htmlFor={titleId + '-notes'}>Observaciones (opcional)</label>
+              <textarea id={titleId + '-notes'} className="input-field resize-y" rows={3} maxLength={500} value={notes}
+                placeholder="Ej. Clase particular o refuerzo de estacionamiento"
+                aria-describedby={rows.length > 1 ? titleId + '-notes-help' : undefined}
+                onChange={(event) => setNotes(event.target.value)} />
+              {rows.length > 1 && <p className="agenda-export-range" id={titleId + '-notes-help'}>
+                La observación se guardará en todas las clases seleccionadas.
+              </p>}
+            </div>
           )}
         </fieldset>
         <footer className="agenda-dialog-footer">
