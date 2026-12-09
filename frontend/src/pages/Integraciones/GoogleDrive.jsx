@@ -93,6 +93,21 @@ const GoogleDrive = () => {
     }
   };
 
+  const verifyAccess = async () => {
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      const { data } = await api.get('/google-drive/status/check');
+      setConnection((current) => ({ ...current, ...data }));
+      setMessage('La autorización está vigente y Drive permite guardar archivos en 0. ALUMNOS.');
+    } catch (failure) {
+      setError(failure.response?.data?.error || 'No se pudo comprobar el acceso a la carpeta.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <header>
@@ -115,7 +130,7 @@ const GoogleDrive = () => {
         {connection && (
           <>
             <p className="text-sm text-dark-400">
-              {connection.connected ? 'Cuenta de Google Drive conectada.'
+              {connection.connected ? (connection.destinationReady ? 'Autorización guardada y carpeta vinculada.' : 'Autorización guardada. Falta vincular la carpeta de alumnos.')
                 : connection.configured ? 'Autoriza con la cuenta de Google de la escuela.'
                   : 'Agrega las credenciales de Google Drive en Dokploy y vuelve a desplegar la aplicación.'}
             </p>
@@ -126,8 +141,10 @@ const GoogleDrive = () => {
                 <p className="text-sm text-dark-400">{connection.destinationReady
                   ? 'Al sincronizar un alumno se copian sus documentos existentes y se activa la subida directa a Drive.'
                   : 'Selecciona 0. ALUMNOS para habilitar la sincronización. Las subcarpetas heredan el acceso de esa carpeta.'}</p>
-                {!connection.pickerConfigured && connection.canConnect && (
-                  <p className="text-sm text-dark-400">Falta configurar Google Picker en Dokploy.</p>
+                {!connection.pickerConfigured && !connection.destinationReady && connection.canConnect && (
+                  <p className="text-sm text-dark-400">
+                    Para abrir el selector, configura GOOGLE_DRIVE_PICKER_API_KEY y GOOGLE_DRIVE_PROJECT_NUMBER en Dokploy.
+                  </p>
                 )}
               </div>
             )}
@@ -145,6 +162,9 @@ const GoogleDrive = () => {
                   onClick={selectFolder} disabled={busy}>
                   {connection.destinationReady ? 'Cambiar carpeta de alumnos' : 'Seleccionar carpeta de alumnos'}
                 </button>
+              )}
+              {connection.connected && connection.canConnect && (
+                <button type="button" className="btn-secondary" onClick={verifyAccess} disabled={busy}>Comprobar acceso</button>
               )}
               {connection.folderUrl && <DriveFolderLink url={connection.folderUrl} />}
               {connection.destinationReady && <Link to="/alumnos" className="btn-secondary">Ir a Alumnos</Link>}

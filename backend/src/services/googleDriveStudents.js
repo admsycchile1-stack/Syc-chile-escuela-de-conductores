@@ -4,7 +4,7 @@ const path = require('path');
 const PDFDocument = require('pdfkit');
 const { Op } = require('sequelize');
 const { sequelize, Alumno, Instructor, Pago, DriveConnection, DriveDestination, DriveResource, DriveStudentStorage } = require('../models');
-const { getConfig, decrypt, tokenRequest, driveClient, folderMime } = require('./googleDriveClient');
+const { getConfig, decrypt, tokenRequest, driveClient, folderMime, destinationName } = require('./googleDriveClient');
 
 const studentDocumentLabels = Object.freeze({
   cedula: 'Cédula',
@@ -39,6 +39,23 @@ const statusError = (message, httpStatus) => Object.assign(new Error(message), {
 
 const currentDestination = (transaction) => DriveDestination.findOne({ order: [['id', 'DESC']], transaction });
 
+async function checkDestination(drive, folderId) {
+  const folder = await drive.get(folderId, 'capabilities(canAddChildren)').catch((error) => {
+    if (error.googleReason === 'appNotAuthorizedToFile' || error.googleReason === 'insufficientFilePermissions') return null;
+    throw error;
+  });
+  if (!folder || folder.trashed) {
+    throw statusError('Google no dio acceso a esta carpeta o ya no está disponible. Selecciona 0. ALUMNOS con el selector de Google Drive.', 409);
+  }
+  if (folder.mimeType !== folderMime || folder.name !== destinationName) {
+    throw statusError('Selecciona la carpeta 0. ALUMNOS de la escuela.', 422);
+  }
+  if (!folder.capabilities?.canAddChildren) {
+    throw statusError('La cuenta conectada necesita permiso para añadir archivos en 0. ALUMNOS.', 409);
+  }
+  return folder;
+}
+
 async function driveForSchool(connection) {
   const config = getConfig();
   if (!config) return null;
@@ -48,15 +65,21 @@ async function driveForSchool(connection) {
   try {
     token = decrypt(connection.refresh_token, config.key);
   } catch {
-    throw statusError('El administrador debe volver a autorizar Google Drive.', 409);
+    console.warn('Google Drive: no se pudo descifrar la autorización guardada.');
+    throw statusError('El servidor no pudo leer la autorización guardada de Google Drive. Si cambió JWT_SECRET, vuelve a autorizar la cuenta.', 409);
   }
   try {
     const { access_token: accessToken } = await tokenRequest(config, { grant_type: 'refresh_token', refresh_token: token });
     if (!accessToken) throw new Error('Respuesta de OAuth incompleta.');
     return { drive: driveClient(accessToken), accessToken, legacyRootId: connection.root_id };
   } catch (error) {
-    if (error.googleReason === 'invalid_grant' || error.googleReason === 'invalid_client') {
-      throw statusError('El administrador debe volver a autorizar Google Drive.', 409);
+    if (error.googleReason === 'invalid_grant') {
+      console.warn('Google Drive: OAuth rechazó la renovación (invalid_grant).');
+      throw statusError('Google rechazó la renovación del acceso. El administrador debe volver a autorizar Google Drive.', 409);
+    }
+    if (error.googleReason === 'invalid_client') {
+      console.warn('Google Drive: OAuth rechazó el cliente configurado (invalid_client).');
+      throw statusError('Google rechazó las credenciales OAuth del servidor. El administrador debe revisar la configuración de Google Drive en Dokploy.', 409);
     }
     throw error;
   }
@@ -251,6 +274,7 @@ async function syncStudent(id, generatedContract, manual) {
     const session = await driveForSchool();
     if (!session) return null;
     const { drive, legacyRootId } = session;
+    await checkDestination(drive, destination.folder_id);
     return await sequelize.transaction(async (transaction) => {
       const alumno = await Alumno.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
       if (!alumno) throw statusError('Alumno no encontrado.', 404);
@@ -320,7 +344,7 @@ async function studentDriveStatus(id) {
 }
 
 module.exports = {
-  currentDestination, driveForSchool, folderUrl, scheduleSync, syncAfterSave, studentDriveStatus,
+  currentDestination, checkDestination, driveForSchool, folderUrl, scheduleSync, syncAfterSave, studentDriveStatus,
   saveStudentFile, discardStudentFile, driveFileId, fileReference, isStudentFileLinked,
   studentDocumentLabels,
 };

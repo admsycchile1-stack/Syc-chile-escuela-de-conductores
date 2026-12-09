@@ -11,19 +11,34 @@ const DriveStudentCard = ({ id, revision, onSynced }) => {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [connectionError, setConnectionError] = useState('');
+  const [connectionCheck, setConnectionCheck] = useState(0);
 
   useEffect(() => {
-    const controller = new AbortController();
-    api.get('/google-drive/status', { signal: controller.signal })
-      .then(({ data }) => setConnection(data))
-      .catch(() => {
-        if (!controller.signal.aborted) setError('No se pudo consultar Google Drive.');
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, []);
+    let controller;
+    const check = async () => {
+      controller?.abort();
+      const request = new AbortController();
+      controller = request;
+      try {
+        const { data } = await api.get('/google-drive/status', { signal: request.signal });
+        if (!request.signal.aborted) {
+          setConnection(data);
+          setConnectionError('');
+        }
+      } catch {
+        if (!request.signal.aborted) setConnectionError('No se pudo consultar el estado de Google Drive.');
+      } finally {
+        if (!request.signal.aborted) setLoading(false);
+      }
+    };
+    check();
+    window.addEventListener('focus', check);
+    return () => {
+      controller.abort();
+      window.removeEventListener('focus', check);
+    };
+  }, [connectionCheck]);
 
   useEffect(() => {
     if (!connection?.connected) return undefined;
@@ -44,7 +59,7 @@ const DriveStudentCard = ({ id, revision, onSynced }) => {
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [connection?.connected, id, revision]);
+  }, [connection?.connected, connection?.destinationReady, id, revision]);
 
   const sync = async () => {
     setSaving(true);
@@ -68,19 +83,26 @@ const DriveStudentCard = ({ id, revision, onSynced }) => {
     }
   };
 
+  const destinationMessage = connection?.connected
+    ? 'La cuenta ya está autorizada. Falta vincular la carpeta 0. ALUMNOS.'
+    : connection?.configured
+      ? 'Autoriza la cuenta de la escuela en Administración → Google Drive.'
+      : 'Falta la configuración de Google Drive en el servidor.';
+  const syncError = saving || student?.busy ? '' : error || student?.syncError;
+
   return (
     <div className="rounded-xl border border-dark-700/30 p-4 mb-4 flex flex-wrap items-start justify-between gap-3">
       <div>
         <h3 className="font-medium flex items-center gap-2"><HiOutlineCloud aria-hidden="true" /> Google Drive</h3>
-        {!error && !student?.syncError && (
+        {!syncError && !connectionError && (
           <p className="text-sm text-dark-400 mt-1" role="status">
             {loading ? 'Consultando conexión…' : saving || student?.busy ? 'Copiando documentos…'
-              : message || (student?.direct ? 'Almacenamiento directo en Drive activo.'
-                : connection?.destinationReady ? 'Copia los archivos existentes y activa el almacenamiento directo en Drive.'
-                  : 'Configura la carpeta 0. ALUMNOS en Google Drive para empezar.')}
+              : !connection?.destinationReady ? destinationMessage
+                : message || (student?.direct ? 'Almacenamiento directo en Drive activo.'
+                  : 'Copia los archivos existentes y activa el almacenamiento directo en Drive.')}
           </p>
         )}
-        {(error || student?.syncError) && <p className="student-upload-error mt-1" role="alert">{error || student.syncError}</p>}
+        {(connectionError || syncError) && <p className="student-upload-error mt-1" role="alert">{connectionError || syncError}</p>}
       </div>
       <div className="flex flex-wrap gap-2">
         {student?.folderUrl && <DriveFolderLink url={student.folderUrl} />}
@@ -89,8 +111,15 @@ const DriveStudentCard = ({ id, revision, onSynced }) => {
             Sincronizar con Drive
           </button>
         )}
-        {!loading && !connection?.destinationReady && (
-          <Link to="/integraciones/google-drive" className="btn-secondary">Configurar Google Drive</Link>
+        {connectionError && (
+          <button type="button" className="btn-secondary" onClick={() => setConnectionCheck((key) => key + 1)}>
+            Volver a comprobar
+          </button>
+        )}
+        {!loading && ((!connectionError && !connection?.destinationReady) || syncError) && (
+          <Link to="/integraciones/google-drive" className="btn-secondary">
+            {connection?.connected && !connection.destinationReady ? 'Vincular carpeta 0. ALUMNOS' : 'Revisar Google Drive'}
+          </Link>
         )}
       </div>
     </div>

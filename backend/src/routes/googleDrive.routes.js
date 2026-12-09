@@ -5,8 +5,8 @@ const { Op } = require('sequelize');
 const router = require('express').Router();
 const authMiddleware = require('../middleware/auth.middleware');
 const { sequelize, Alumno, Usuario, DriveAuthorization, DriveConnection, DriveDestination } = require('../models');
-const { getConfig, digest, encrypt, scope, folderMime, destinationName, tokenRequest, driveClient } = require('../services/googleDriveClient');
-const { currentDestination, driveForSchool, folderUrl, scheduleSync, studentDriveStatus,
+const { getConfig, digest, encrypt, scope, folderMime, tokenRequest, driveClient } = require('../services/googleDriveClient');
+const { currentDestination, checkDestination, driveForSchool, folderUrl, scheduleSync, studentDriveStatus,
   fileReference, driveFileId, isStudentFileLinked } = require('../services/googleDriveStudents');
 
 const cookieName = 'syc_drive_oauth';
@@ -120,6 +120,21 @@ router.get('/status', async (req, res, next) => {
   }
 });
 
+router.get('/status/check', adminOnly, async (req, res, next) => {
+  try {
+    const session = await driveForSchool();
+    if (!session) return res.status(409).json({ error: 'Primero conecta la cuenta de Google Drive de la escuela.' });
+    const destination = await currentDestination();
+    if (!destination) {
+      return res.status(409).json({ error: 'La autorización está vigente. Falta vincular la carpeta 0. ALUMNOS.' });
+    }
+    await checkDestination(session.drive, destination.folder_id);
+    return res.json(destinationResponse(destination));
+  } catch (error) {
+    return handleDriveError(error, res, next);
+  }
+});
+
 router.post('/authorize', adminOnly, async (req, res, next) => {
   try {
     const config = getConfig();
@@ -165,11 +180,7 @@ router.put('/destination', adminOnly, async (req, res, next) => {
       if (!connection?.refresh_token) return null;
       const session = await driveForSchool(connection);
       if (!session) return null;
-      const folder = await session.drive.get(folderId, 'capabilities(canAddChildren)');
-      if (!folder || folder.mimeType !== folderMime || folder.trashed || folder.name !== destinationName ||
-        !folder.capabilities?.canAddChildren) {
-        throw Object.assign(new Error('Selecciona la carpeta 0. ALUMNOS de la escuela con permiso para añadir archivos.'), { httpStatus: 422 });
-      }
+      await checkDestination(session.drive, folderId);
       const current = await currentDestination(transaction);
       return current?.folder_id === folderId ? current : DriveDestination.create({ folder_id: folderId }, { transaction });
     });
