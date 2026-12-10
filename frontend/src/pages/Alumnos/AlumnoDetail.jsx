@@ -242,7 +242,6 @@ const AlumnoDetail = () => {
   const examFields = [
     { key: 'psicotecnico_1', label: 'Psicotécnico 1' },
     { key: 'psicotecnico_2', label: 'Psicotécnico 2' },
-    { key: 'psicotecnico_3', label: 'Psicotécnico 3' },
     { key: 'examen_teorico', label: 'Examen Teórico' },
     { key: 'examen_practico', label: 'Examen Práctico' },
   ];
