@@ -14,6 +14,7 @@ import Egresos from './pages/Finanzas/Egresos';
 import CombustibleList from './pages/Combustible/CombustibleList';
 import Reportes from './pages/Finanzas/Reportes';
 import DocumentosList from './pages/Documentos/DocumentosList';
+import Manual from './pages/Manual';
 import Estadisticas from './pages/Estadisticas/Estadisticas';
 import UsuariosList from './pages/Usuarios/UsuariosList';
 import GoogleDrive from './pages/Integraciones/GoogleDrive';
@@ -65,6 +66,7 @@ const App = () => {
             <Route path="combustible" element={<CombustibleList />} />
             <Route path="reportes" element={<Reportes />} />
             <Route path="documentos" element={<DocumentosList />} />
+            <Route path="manual" element={<Manual />} />
             <Route path="estadisticas" element={<Estadisticas />} />
             <Route path="usuarios" element={<UsuariosList />} />
             <Route path="integraciones/google-drive" element={<GoogleDrive />} />
