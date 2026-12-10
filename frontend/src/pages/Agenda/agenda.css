@@ -18,6 +18,22 @@
 .agenda-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .agenda-notice:not(:empty) { margin-top: 12px; font-size: .875rem; font-weight: 700; color: #245643; }
 .agenda-board { margin-top: 22px; background: var(--agenda-paper); border: 1px solid var(--agenda-border); border-radius: 13px; }
+.municipal-list > header { padding: 14px 18px; border-bottom: 1px solid var(--agenda-border); }
+.municipal-list h2 { display: flex; align-items: center; gap: 10px; font: 600 1.65rem / 1 var(--display); }
+.municipal-list h2 span { padding: 4px 8px; border-radius: 5px; background: #eaf0e6; color: #245643; font: 700 .8rem / 1.2 'DM Sans', system-ui, sans-serif; }
+.municipal-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 20px; padding: 12px 18px; }
+.municipal-row + .municipal-row { border-top: 1px solid var(--agenda-border); }
+.municipal-student { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.municipal-student a { color: #245643; font-weight: 700; }
+.municipal-student a:hover { text-decoration: underline; }
+.municipal-student > span { display: block; color: var(--agenda-muted); font-size: .8rem; }
+.municipal-time { flex: 1 1 215px; display: flex; align-items: center; gap: 6px; font-size: .875rem; }
+.municipal-time svg { flex: none; color: #245643; }
+.municipal-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.municipal-actions > button { padding: 6px 9px; font-size: .82rem; }
+.municipal-quiet-action { color: var(--agenda-muted); border-radius: 6px; }
+.municipal-quiet-action:hover { text-decoration: underline; }
+.municipal-empty { padding: 16px 18px; font-size: .875rem; color: var(--agenda-muted); }
 .agenda-toolbar { justify-content: space-between; padding: 16px 18px; flex-wrap: wrap; }
 .agenda-week { flex-wrap: wrap; }
 .agenda-week h2 { font-family: var(--display); font-size: clamp(1.5rem, 2.5vw, 2rem); font-weight: 600; line-height: 1; }
@@ -179,6 +195,8 @@
 .agenda-contact a { color: #245643; text-decoration: underline; text-underline-offset: 3px; }
 .agenda-session-details .agenda-dialog-footer { font-size: .875rem; }
 .agenda-block-dialog { width: min(490px, calc(100% - 24px)); }
+.municipal-dialog { width: min(490px, calc(100% - 24px)); }
+.municipal-dialog .agenda-student-results { position: static; margin-top: 4px; }
 .agenda-all-day { display: flex; align-items: center; gap: 8px; font-size: .875rem; }
 .agenda-all-day input { width: 16px; height: 16px; accent-color: var(--agenda-ink); }
 .agenda-block-times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

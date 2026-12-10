@@ -5,6 +5,7 @@ import Layout from './components/Layout/Layout';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Agenda from './pages/Agenda/Agenda';
+import ExamenesMunicipales from './pages/Agenda/ExamenesMunicipales';
 import AlumnosList from './pages/Alumnos/AlumnosList';
 import AlumnoDetail from './pages/Alumnos/AlumnoDetail';
 import InstructoresList from './pages/Instructores/InstructoresList';
@@ -55,6 +56,7 @@ const App = () => {
             <Route index element={<Dashboard />} />
             <Route path="agenda" element={<Agenda key="practicas" />} />
             <Route path="agenda/psicotecnicos" element={<Agenda key="psicotecnicos" psicotecnicos />} />
+            <Route path="agenda/examenes-municipales" element={<ExamenesMunicipales />} />
             <Route path="alumnos" element={<AlumnosList />} />
             <Route path="alumnos/:id" element={<AlumnoDetail />} />
             <Route path="instructores" element={<InstructoresList />} />

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Link, NavLink, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import AgendaNavigation from './AgendaNavigation';
 import {
   HiOutlineCalendar, HiOutlineChartBar, HiOutlineChevronLeft, HiOutlineChevronRight, HiOutlineDotsVertical, HiOutlineDownload, HiOutlineLockClosed,
   HiOutlinePencil, HiOutlinePlus,
@@ -223,10 +224,7 @@ const Agenda = ({ psicotecnicos = false }) => {
 
   return (
     <div className="agenda-page">
-      <nav className="agenda-sections" aria-label="Agendas">
-        <NavLink to="/agenda" end className={({ isActive }) => isActive ? 'btn-primary' : 'btn-secondary'}>Prácticas</NavLink>
-        <NavLink to="/agenda/psicotecnicos" className={({ isActive }) => isActive ? 'btn-primary' : 'btn-secondary'}>Psicotécnicos</NavLink>
-      </nav>
+      <AgendaNavigation />
       <header className="agenda-heading">
         <div>
           <h1 className="page-title">{psicotecnicos ? 'Agenda de psicotécnicos' : 'Agenda de prácticas'}</h1>

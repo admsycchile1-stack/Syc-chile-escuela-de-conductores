@@ -21,6 +21,7 @@ const usuariosRoutes = require('./routes/usuarios.routes');
 const combustibleRoutes = require('./routes/combustible.routes');
 const agendaRoutes = require('./routes/agenda.routes');
 const psicotecnicosRoutes = require('./routes/psicotecnicos.routes');
+const examenesMunicipalesRoutes = require('./routes/examenes-municipales.routes');
 
 const authMiddleware = require('./middleware/auth.middleware');
 
@@ -77,6 +78,7 @@ app.use('/api/estadisticas', authMiddleware, estadisticasRoutes);
 app.use('/api/usuarios', authMiddleware, usuariosRoutes);
 app.use('/api/combustible', authMiddleware, combustibleRoutes);
 app.use('/api/agenda/psicotecnicos', authMiddleware, psicotecnicosRoutes);
+app.use('/api/agenda/examenes-municipales', authMiddleware, examenesMunicipalesRoutes);
 app.use('/api/agenda', authMiddleware, agendaRoutes);
 
 // Health check

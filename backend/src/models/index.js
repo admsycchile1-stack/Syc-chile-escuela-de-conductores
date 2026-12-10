@@ -5,6 +5,7 @@ const Alumno = require('./Alumno');
 const AlumnoNombre = require('./AlumnoNombre');
 const MatriculaMoodle = require('./MatriculaMoodle');
 const Examen = require('./Examen');
+const ExamenMunicipal = require('./ExamenMunicipal');
 const Pago = require('./Pago');
 const Ingreso = require('./Ingreso');
 const IngresoComprobante = require('./IngresoComprobante');
@@ -28,6 +29,7 @@ Alumno.hasOne(MatriculaMoodle, { foreignKey: 'alumno_id', as: 'matricula_moodle'
 
 Alumno.hasOne(Examen, { foreignKey: 'alumno_id', as: 'examenes' });
 Examen.belongsTo(Alumno, { foreignKey: 'alumno_id', as: 'alumno' });
+Alumno.hasOne(ExamenMunicipal, { foreignKey: 'alumno_id', as: 'examen_municipal', onDelete: 'CASCADE' });
 
 Alumno.hasMany(Pago, { foreignKey: 'alumno_id', as: 'pagos' });
 Pago.belongsTo(Alumno, { foreignKey: 'alumno_id', as: 'alumno' });
@@ -56,6 +58,7 @@ module.exports = {
   AlumnoNombre,
   MatriculaMoodle,
   Examen,
+  ExamenMunicipal,
   Pago,
   Ingreso,
   IngresoComprobante,
