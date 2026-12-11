@@ -62,12 +62,13 @@ const DayColumn = ({ date, period, classes, blocks, lunch, today, active, canBoo
       ) : session ? (
         <div className="agenda-session-card" key={session.id}>
           <button type="button" className="agenda-session" onClick={() => onOpen(session)}
-            aria-label={(psicotecnicos ? 'Ver cita de ' : 'Ver clase de ') + name + ', ' + weekday(date) + ' a las ' + start + ', ' + duration}>
+            aria-label={(psicotecnicos ? 'Ver cita de ' : 'Ver clase de ') + name + ', ' + weekday(date) + ' a las ' + start + ', ' + duration
+              + (session.no_asistio ? ', no asistió' : session.realizada ? ', realizada' : '')}>
             <span className="agenda-session-time">{start}–{session.termino.slice(0, 5)}</span>
             <strong>{name}</strong>
             <span className="agenda-session-blocks">{duration}
               {session.nombre_particular && (psicotecnicos ? ' · Particular' : ' · Sin registrar')}
-              {session.realizada && ' · Realizada'}</span>
+              {session.no_asistio ? ' · No asistió' : session.realizada && ' · Realizada'}</span>
           </button>
           <button type="button" className="agenda-session-options" onClick={() => onOpen(session)}
             aria-label={'Opciones del horario de ' + name + ', ' + weekday(date) + ' a las ' + start}
@@ -202,12 +203,13 @@ const Agenda = ({ psicotecnicos = false }) => {
     setNotice('Horario de colación actualizado.');
   };
 
-  const markRealization = async (realizada) => {
+  const markRealization = async ({ realizada = false, no_asistio = false }) => {
     const id = selectedSession.id;
-    const { data } = await api.put(endpoint + '/' + id + '/realizacion', { realizada });
-    setSelectedSession((current) => current?.id === id ? { ...current, realizada: data.realizada } : current);
+    const { data } = await api.put(endpoint + '/' + id + '/realizacion', psicotecnicos ? { realizada } : { realizada, no_asistio });
+    const status = psicotecnicos ? { realizada: data.realizada } : { realizada: data.realizada, no_asistio: data.no_asistio };
+    setSelectedSession((current) => current?.id === id ? { ...current, ...status } : current);
     setResult((current) => current?.key === requestKey && current.classes
-      ? { ...current, classes: current.classes.map((session) => session.id === id ? { ...session, realizada: data.realizada } : session) }
+      ? { ...current, classes: current.classes.map((session) => session.id === id ? { ...session, ...status } : session) }
       : current);
   };
 

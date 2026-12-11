@@ -4,7 +4,7 @@ const cors = require('cors');
 const path = require('path');
 const bcrypt = require('bcryptjs');
 
-const { sequelize, Alumno, CitaPsicotecnico, ClasePractica, Usuario } = require('./models');
+const { sequelize, Alumno, CitaPsicotecnico, ClasePractica, ClasePracticaRealizacion, Usuario } = require('./models');
 
 // Import routes
 const authRoutes = require('./routes/auth.routes');
@@ -181,6 +181,13 @@ const start = async () => {
       if (!practiceColumns.alumno_id.allowNull) {
         await schema.changeColumn(practiceTable, 'alumno_id', {
           type: ClasePractica.rawAttributes.alumno_id.type, allowNull: true,
+        });
+      }
+      const realizationTable = ClasePracticaRealizacion.getTableName();
+      const realizationColumns = await schema.describeTable(realizationTable);
+      if (!realizationColumns.no_asistio) {
+        await schema.addColumn(realizationTable, 'no_asistio', ClasePracticaRealizacion.rawAttributes.no_asistio).catch((error) => {
+          if (error.original?.code !== 'ER_DUP_FIELDNAME') throw error;
         });
       }
       console.log(`✅ Modelos sincronizados con la base de datos${syncAlter ? ' (alter)' : ''}`);

@@ -218,6 +218,7 @@
 .agenda-monthly-table th:first-child { overflow-wrap: anywhere; }
 .agenda-realization { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 10px 20px; background: #edf2e9; font-size: .85rem; }
 .agenda-realization p { display: flex; align-items: center; gap: 6px; color: #245643; font-weight: 700; }
+.agenda-realization-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .agenda-realization button { padding: 6px 9px; }
 .agenda-session-actions { display: grid; gap: 10px; }
 .agenda-session-actions > div { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

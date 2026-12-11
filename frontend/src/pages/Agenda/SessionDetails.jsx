@@ -7,7 +7,7 @@ import { sessionDurationLabel, sessionName, todayInChile, weekday } from './cale
 const SessionDetails = ({ session, instructor, onClose, onEdit, onRealization, onDelete, psicotecnicos }) => {
   const dialog = useRef(null);
   const titleId = useId();
-  const { alumno, fecha, inicio, termino, realizada, observaciones } = session;
+  const { alumno, fecha, inicio, termino, realizada, no_asistio, observaciones } = session;
   const label = psicotecnicos ? 'Cita' : 'Clase';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -27,11 +27,11 @@ const SessionDetails = ({ session, instructor, onClose, onEdit, onRealization, o
     action();
   };
 
-  const changeRealization = async () => {
+  const changeRealization = async (status) => {
     setBusy(true);
     setError('');
     try {
-      await onRealization(!realizada);
+      await onRealization(status);
     } catch (failure) {
       setError(failure.response?.data?.error || 'No se pudo actualizar la ' + label.toLowerCase() + '.');
     } finally {
@@ -88,11 +88,21 @@ const SessionDetails = ({ session, instructor, onClose, onEdit, onRealization, o
         </dl>
       )}
       <div className="agenda-realization">
-        <p role="status"><HiOutlineCheckCircle aria-hidden="true" /> {label} {realizada ? 'realizada' : 'agendada'}</p>
+        <p role="status">
+          {no_asistio ? <HiOutlineX aria-hidden="true" /> : <HiOutlineCheckCircle aria-hidden="true" />}
+          {no_asistio ? 'No asistió' : label + (realizada ? ' realizada' : ' agendada')}
+        </p>
         {fecha <= todayInChile() && (
-          <button type="button" className="btn-secondary" onClick={changeRealization} disabled={busy}>
-            {busy ? 'Guardando…' : realizada ? 'Quitar confirmación' : 'Marcar como realizada'}
-          </button>
+          <div className="agenda-realization-actions" aria-busy={busy}>
+            <button type="button" className="btn-secondary" onClick={() => changeRealization({ realizada: !realizada })} disabled={busy}>
+              {busy ? 'Guardando…' : realizada ? 'Quitar confirmación' : 'Marcar como realizada'}
+            </button>
+            {!psicotecnicos && (
+              <button type="button" className="btn-secondary" onClick={() => changeRealization({ no_asistio: !no_asistio })} disabled={busy}>
+                {no_asistio ? 'Quitar inasistencia' : 'Marcar como no asistió'}
+              </button>
+            )}
+          </div>
         )}
       </div>
       {error && <p className="agenda-error" role="alert">{error}</p>}

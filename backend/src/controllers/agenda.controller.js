@@ -29,12 +29,12 @@ const list = async (req, res) => {
   try {
     const sessions = await ClasePractica.findAll({
       where: weeklyWhere(req.query),
-      include: [includeAlumno, { ...includeRealization, attributes: ['clase_id'] }],
+      include: [includeAlumno, { ...includeRealization, attributes: ['clase_id', 'no_asistio'] }],
       order: [['fecha', 'ASC'], ['inicio', 'ASC']],
     });
     return res.json(sessions.map((session) => {
       const { realizacion, ...details } = session.toJSON();
-      return { ...details, realizada: Boolean(realizacion) };
+      return { ...details, realizada: Boolean(realizacion && !realizacion.no_asistio), no_asistio: Boolean(realizacion?.no_asistio) };
     }));
   } catch (error) {
     return replyError(res, error);
@@ -169,7 +169,7 @@ const monthlyReport = async (req, res) => {
         attributes: [
           'instructor_id',
           [fn('SUM', col('ClasePractica.bloques')), 'bloques_agendados'],
-          [literal('SUM(CASE WHEN `realizacion`.`clase_id` IS NOT NULL THEN `ClasePractica`.`bloques` ELSE 0 END)'), 'bloques_realizados'],
+          [literal('SUM(CASE WHEN `realizacion`.`no_asistio` = 0 THEN `ClasePractica`.`bloques` ELSE 0 END)'), 'bloques_realizados'],
         ],
         where: { fecha: { [Op.between]: [mes + '-01', end] } },
         include: [{ ...includeRealization, attributes: [] }],
@@ -192,19 +192,21 @@ const monthlyReport = async (req, res) => {
 const markRealization = async (req, res) => {
   try {
     const id = readId(req.params.id);
-    const { realizada } = req.body || {};
-    if (!id || typeof realizada !== 'boolean') throw new AgendaError(400, 'Indica un estado válido para la clase.');
+    const { realizada, no_asistio = false } = req.body || {};
+    if (!id || typeof realizada !== 'boolean' || typeof no_asistio !== 'boolean' || (realizada && no_asistio)) {
+      throw new AgendaError(400, 'Indica un estado válido para la clase.');
+    }
 
     await sequelize.transaction(async (transaction) => {
       const session = await ClasePractica.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
       if (!session) throw new AgendaError(404, 'La clase ya no existe.');
-      if (realizada && session.fecha > todayInChile()) {
-        throw new AgendaError(409, 'Puedes confirmar la realización a partir del día de la clase.');
+      if ((realizada || no_asistio) && session.fecha > todayInChile()) {
+        throw new AgendaError(409, 'Puedes registrar la asistencia a partir del día de la clase.');
       }
-      if (realizada) await ClasePracticaRealizacion.findOrCreate({ where: { clase_id: id }, transaction });
+      if (realizada || no_asistio) await ClasePracticaRealizacion.upsert({ clase_id: id, no_asistio }, { transaction });
       else await ClasePracticaRealizacion.destroy({ where: { clase_id: id }, transaction });
     });
-    return res.json({ realizada });
+    return res.json({ realizada, no_asistio });
   } catch (error) {
     return replyError(res, error);
   }
@@ -243,7 +245,7 @@ const save = async (body, id) => {
     }
     if (existing && entries[0].fecha > todayInChile()
       && await ClasePracticaRealizacion.findByPk(id, { transaction })) {
-      throw new AgendaError(409, 'Quita la confirmación antes de reprogramar una clase realizada a una fecha futura.');
+      throw new AgendaError(409, 'Quita el estado de asistencia antes de reprogramar la clase a una fecha futura.');
     }
 
     const weeks = entries.map(({ fecha }) => mondayForDate(fecha));
