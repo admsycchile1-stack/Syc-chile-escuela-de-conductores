@@ -3,15 +3,14 @@ import { Link } from 'react-router-dom';
 import api from '../../api/axios';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import StudentFormDialog, { courseStates } from './StudentFormDialog';
+import ExportStudentsDialog, { studentMonths as months } from './ExportStudentsDialog';
 import './alumnos.css';
 import { formatDate, formatCurrency } from '../../utils/formatters';
 import {
   HiOutlinePlus, HiOutlineSearch, HiOutlinePencil, HiOutlineTrash,
   HiOutlineEye, HiOutlineSwitchVertical, HiOutlineArrowUp, HiOutlineArrowDown, HiOutlineChevronRight,
+  HiOutlineDownload,
 } from 'react-icons/hi';
-
-const months = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto',
-  'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
 const receiptLabel = (student) => {
   if (!student.total_pagos) return 'Sin pagos';
@@ -69,6 +68,7 @@ const AlumnosList = () => {
   const [notice, setNotice] = useState('');
   const [reload, setReload] = useState(0);
   const [showModal, setShowModal] = useState(false);
+  const [showExportModal, setShowExportModal] = useState(false);
   const [editingAlumno, setEditingAlumno] = useState(null);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
 
@@ -193,9 +193,19 @@ const AlumnosList = () => {
           <h1 className="page-title">Alumnos</h1>
           <p className="text-dark-400 mt-1">{sortedStudents.length} alumno(s) registrado(s)</p>
         </div>
-        <button onClick={openCreate} className="btn-primary flex items-center gap-2" id="btn-crear-alumno">
-          <HiOutlinePlus className="text-lg" /> Nuevo Alumno
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowExportModal(true)}
+            className="btn-success flex items-center gap-2"
+            id="btn-exportar-alumnos"
+          >
+            <HiOutlineDownload className="text-lg" aria-hidden="true" /> Exportar alumnos
+          </button>
+          <button onClick={openCreate} className="btn-primary flex items-center gap-2" id="btn-crear-alumno">
+            <HiOutlinePlus className="text-lg" /> Nuevo Alumno
+          </button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -329,6 +339,19 @@ const AlumnosList = () => {
 
       {showModal && <StudentFormDialog student={editingAlumno} instructors={instructores}
         onClose={() => setShowModal(false)} onSaved={handleSaved} />}
+
+      {showExportModal && (
+        <ExportStudentsDialog
+          instructors={instructores}
+          years={availableYears}
+          initialMonth={filterMonth}
+          initialYear={filterYear}
+          initialInstructor={filterInstructor}
+          initialEstado={filterEstado}
+          onClose={() => setShowExportModal(false)}
+          onExported={(message) => setNotice(message)}
+        />
+      )}
 
       <ConfirmDialog isOpen={!!deleteConfirm} onClose={() => setDeleteConfirm(null)} onConfirm={handleDelete}
         title="Eliminar Alumno" message={`¿Está seguro de eliminar a ${deleteConfirm?.nombre}? Se eliminarán también sus exámenes, pagos e ingresos asociados.`} />
