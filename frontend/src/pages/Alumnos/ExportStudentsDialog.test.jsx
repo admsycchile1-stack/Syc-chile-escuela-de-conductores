@@ -37,12 +37,29 @@ describe('ExportStudentsDialog', () => {
     },
   ];
 
+  const marchBlocks = [
+    {
+      anio: 2026,
+      mes: 3,
+      instructor_id: 1,
+      instructor_nombre: 'Juan Pérez',
+      bloques_realizados: 14,
+      bloques_no_asistio: 3,
+      bloques_a_pagar: 17,
+      bloques_agendados: 20,
+    },
+  ];
+
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
-  test('loads students by selected month, displays instructor summary, and exports Excel', async () => {
-    api.get.mockResolvedValue({ data: marchStudents });
+  test('loads students and monthly blocks including absences, shows summary, and exports Excel', async () => {
+    api.get.mockImplementation((url) => {
+      if (url === '/alumnos') return Promise.resolve({ data: marchStudents });
+      if (url === '/agenda/bloques-mensuales') return Promise.resolve({ data: marchBlocks });
+      return Promise.resolve({ data: [] });
+    });
     const exportSpy = jest.spyOn(excelUtils, 'exportStudentsReportToExcel').mockImplementation(() => {});
     const onClose = jest.fn();
     const onExported = jest.fn();
@@ -65,18 +82,25 @@ describe('ExportStudentsDialog', () => {
           params: expect.objectContaining({ mes: '3', anio: '2026' }),
         })
       );
+      expect(api.get).toHaveBeenCalledWith(
+        '/agenda/bloques-mensuales',
+        expect.objectContaining({
+          params: expect.objectContaining({ mes: '3', anio: '2026' }),
+        })
+      );
     });
 
-    expect(await screen.findByText('2 alumnos encontrados')).toBeInTheDocument();
-    expect(screen.getByText('Resumen por instructor asignado')).toBeInTheDocument();
+    expect(await screen.findByText(/2 alumnos encontrados · 17 bloques a pagar/)).toBeInTheDocument();
+    expect(screen.getByText('Resumen por instructor (alumnos y bloques del período)')).toBeInTheDocument();
     expect(screen.getAllByText('Juan Pérez').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('Sin asignar').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('17').length).toBeGreaterThanOrEqual(1);
 
     fireEvent.click(screen.getByRole('button', { name: /descargar excel/i }));
 
     expect(exportSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         alumnos: marchStudents,
+        bloquesMensuales: marchBlocks,
         period: 'month',
         month: '3',
         year: '2026',
@@ -89,7 +113,7 @@ describe('ExportStudentsDialog', () => {
     exportSpy.mockRestore();
   });
 
-  test('re-queries when changing month and allows switching to all students', async () => {
+  test('re-queries both endpoints when changing month and allows switching to all students', async () => {
     api.get.mockResolvedValue({ data: [] });
 
     render(
@@ -102,14 +126,20 @@ describe('ExportStudentsDialog', () => {
       />
     );
 
-    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
     expect(screen.getByRole('button', { name: /descargar excel/i })).toBeDisabled();
 
     fireEvent.change(screen.getByLabelText('Mes de inicio'), { target: { value: '7' } });
 
     await waitFor(() => {
-      expect(api.get).toHaveBeenLastCalledWith(
+      expect(api.get).toHaveBeenCalledWith(
         '/alumnos',
+        expect.objectContaining({
+          params: expect.objectContaining({ mes: '7', anio: '2026' }),
+        })
+      );
+      expect(api.get).toHaveBeenCalledWith(
+        '/agenda/bloques-mensuales',
         expect.objectContaining({
           params: expect.objectContaining({ mes: '7', anio: '2026' }),
         })
@@ -119,8 +149,8 @@ describe('ExportStudentsDialog', () => {
     fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'all' } });
 
     await waitFor(() => {
-      expect(api.get).toHaveBeenLastCalledWith(
-        '/alumnos',
+      expect(api.get).toHaveBeenCalledWith(
+        '/agenda/bloques-mensuales',
         expect.objectContaining({
           params: expect.objectContaining({ mes: undefined, anio: undefined }),
         })

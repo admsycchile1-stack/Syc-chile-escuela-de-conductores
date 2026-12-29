@@ -4,7 +4,8 @@ const cors = require('cors');
 const path = require('path');
 const bcrypt = require('bcryptjs');
 
-const { sequelize, Alumno, CitaPsicotecnico, ClasePractica, ClasePracticaRealizacion, Usuario } = require('./models');
+const { sequelize, Alumno, CategoriaEgreso, CitaPsicotecnico, ClasePractica, ClasePracticaRealizacion, Combustible, Egreso, Usuario } = require('./models');
+const { isCombustibleCategory, normalizePatente } = require('./controllers/egresos.controller');
 
 // Import routes
 const authRoutes = require('./routes/auth.routes');
@@ -189,6 +190,54 @@ const start = async () => {
         await schema.addColumn(realizationTable, 'no_asistio', ClasePracticaRealizacion.rawAttributes.no_asistio).catch((error) => {
           if (error.original?.code !== 'ER_DUP_FIELDNAME') throw error;
         });
+      }
+      const egresoTable = Egreso.getTableName();
+      const egresoColumns = await schema.describeTable(egresoTable);
+      for (const field of ['patente', 'litros']) {
+        if (egresoColumns[field]) continue;
+        await schema.addColumn(egresoTable, field, Egreso.rawAttributes[field]).catch((error) => {
+          if (error.original?.code !== 'ER_DUP_FIELDNAME') throw error;
+        });
+      }
+      const combustibleTable = Combustible.getTableName();
+      const combustibleColumns = await schema.describeTable(combustibleTable).catch(() => null);
+      if (combustibleColumns && !combustibleColumns.egreso_id) {
+        await schema.addColumn(combustibleTable, 'egreso_id', Combustible.rawAttributes.egreso_id).catch((error) => {
+          if (error.original?.code !== 'ER_DUP_FIELDNAME') throw error;
+        });
+      }
+      if (combustibleColumns && combustibleColumns.kilometros_recorridos && !combustibleColumns.kilometros_recorridos.allowNull) {
+        await schema.changeColumn(combustibleTable, 'kilometros_recorridos', {
+          type: Combustible.rawAttributes.kilometros_recorridos.type,
+          allowNull: true,
+          defaultValue: 0,
+        });
+      }
+      const categorias = await CategoriaEgreso.findAll();
+      const combustibleCategoria = categorias.find((cat) => isCombustibleCategory(cat.nombre))
+        || await CategoriaEgreso.create({ nombre: 'Combustible' });
+      if (combustibleColumns) {
+        const legacyFuelRows = await Combustible.findAll({
+          where: { egreso_id: null },
+          order: [['fecha', 'ASC'], ['id', 'ASC']],
+        });
+        for (const row of legacyFuelRows) {
+          await sequelize.transaction(async (transaction) => {
+            const createdEgreso = await Egreso.create({
+              fecha: row.fecha,
+              monto: row.precio_cargado,
+              categoria_id: combustibleCategoria.id,
+              patente: normalizePatente(row.patente),
+              litros: row.litros,
+              descripcion: null,
+              archivo_url: null,
+            }, { transaction });
+            await row.update({ egreso_id: createdEgreso.id }, { transaction });
+          });
+        }
+        if (legacyFuelRows.length > 0) {
+          console.log(`✅ ${legacyFuelRows.length} registro(s) de combustible migrados a egresos`);
+        }
       }
       console.log(`✅ Modelos sincronizados con la base de datos${syncAlter ? ' (alter)' : ''}`);
     } else {

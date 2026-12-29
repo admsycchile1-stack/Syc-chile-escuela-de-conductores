@@ -1,10 +1,16 @@
-const { Combustible } = require('../models');
+const { Egreso, CategoriaEgreso } = require('../models');
 const { Op } = require('sequelize');
+const { isCombustibleCategory, normalizePatente } = require('./egresos.controller');
 
-const normalizePatente = (value) => String(value || '').trim().toUpperCase();
+const ensureCombustibleCategory = async () => {
+  const categorias = await CategoriaEgreso.findAll();
+  const existing = categorias.find((categoria) => isCombustibleCategory(categoria.nombre));
+  if (existing) return existing;
+  return CategoriaEgreso.create({ nombre: 'Combustible' });
+};
 
-const buildWhere = ({ patente, fecha_desde, fecha_hasta }) => {
-  const where = {};
+const buildWhere = (categoriaId, { patente, fecha_desde, fecha_hasta }) => {
+  const where = { categoria_id: categoriaId };
 
   if (patente) {
     where.patente = { [Op.like]: `%${normalizePatente(patente)}%` };
@@ -24,24 +30,22 @@ const buildWhere = ({ patente, fecha_desde, fecha_hasta }) => {
 const mapRegistro = (registro) => {
   const data = registro.toJSON ? registro.toJSON() : registro;
   const litros = parseFloat(data.litros || 0);
-  const precioCargado = parseFloat(data.precio_cargado || 0);
-  const kilometrosRecorridos = parseInt(data.kilometros_recorridos || 0, 10);
+  const monto = parseFloat(data.monto || 0);
 
   return {
     ...data,
     litros,
-    precio_cargado: precioCargado,
-    kilometros_recorridos: kilometrosRecorridos,
-    rendimiento_km_litro: litros > 0 ? kilometrosRecorridos / litros : 0,
-    costo_por_km: kilometrosRecorridos > 0 ? precioCargado / kilometrosRecorridos : 0,
+    monto,
+    precio_cargado: monto,
   };
 };
 
 const getAll = async (req, res) => {
   try {
-    const registros = await Combustible.findAll({
-      where: buildWhere(req.query),
-      order: [['fecha', 'DESC'], ['created_at', 'DESC']],
+    const categoria = await ensureCombustibleCategory();
+    const registros = await Egreso.findAll({
+      where: buildWhere(categoria.id, req.query),
+      order: [['fecha', 'DESC'], ['id', 'DESC']],
     });
 
     res.json(registros.map(mapRegistro));
@@ -53,20 +57,25 @@ const getAll = async (req, res) => {
 
 const create = async (req, res) => {
   try {
-    const { fecha, patente, litros, precio_cargado, kilometros_recorridos } = req.body;
+    const { fecha, patente, litros, precio_cargado, monto, descripcion } = req.body;
+    const rawMonto = monto !== undefined ? monto : precio_cargado;
+    const parsedMonto = parseFloat(rawMonto);
+    const parsedLitros = parseFloat(litros);
 
-    if (!fecha || !patente || !litros || !precio_cargado || kilometros_recorridos === undefined || kilometros_recorridos === null || kilometros_recorridos === '') {
+    if (!fecha || !normalizePatente(patente) || !Number.isFinite(parsedLitros) || parsedLitros <= 0 || !Number.isFinite(parsedMonto) || parsedMonto < 0) {
       return res.status(400).json({
-        error: 'Fecha, patente, litros, precio cargado y kilómetros recorridos son obligatorios',
+        error: 'Fecha, patente, litros y precio cargado son obligatorios',
       });
     }
 
-    const registro = await Combustible.create({
+    const categoria = await ensureCombustibleCategory();
+    const registro = await Egreso.create({
       fecha,
       patente: normalizePatente(patente),
-      litros,
-      precio_cargado,
-      kilometros_recorridos,
+      litros: parsedLitros,
+      monto: parsedMonto,
+      categoria_id: categoria.id,
+      descripcion: descripcion || null,
     });
 
     res.status(201).json(mapRegistro(registro));
@@ -78,25 +87,31 @@ const create = async (req, res) => {
 
 const update = async (req, res) => {
   try {
-    const registro = await Combustible.findByPk(req.params.id);
+    const categoria = await ensureCombustibleCategory();
+    const registro = await Egreso.findOne({
+      where: { id: req.params.id, categoria_id: categoria.id },
+    });
     if (!registro) {
       return res.status(404).json({ error: 'Registro de combustible no encontrado' });
     }
 
-    const { fecha, patente, litros, precio_cargado, kilometros_recorridos } = req.body;
+    const { fecha, patente, litros, precio_cargado, monto, descripcion } = req.body;
+    const rawMonto = monto !== undefined ? monto : precio_cargado;
+    const parsedMonto = parseFloat(rawMonto);
+    const parsedLitros = parseFloat(litros);
 
-    if (!fecha || !patente || !litros || !precio_cargado || kilometros_recorridos === undefined || kilometros_recorridos === null || kilometros_recorridos === '') {
+    if (!fecha || !normalizePatente(patente) || !Number.isFinite(parsedLitros) || parsedLitros <= 0 || !Number.isFinite(parsedMonto) || parsedMonto < 0) {
       return res.status(400).json({
-        error: 'Fecha, patente, litros, precio cargado y kilómetros recorridos son obligatorios',
+        error: 'Fecha, patente, litros y precio cargado son obligatorios',
       });
     }
 
     await registro.update({
       fecha,
       patente: normalizePatente(patente),
-      litros,
-      precio_cargado,
-      kilometros_recorridos,
+      litros: parsedLitros,
+      monto: parsedMonto,
+      descripcion: descripcion !== undefined ? (descripcion || null) : registro.descripcion,
     });
 
     res.json(mapRegistro(registro));
@@ -108,7 +123,10 @@ const update = async (req, res) => {
 
 const remove = async (req, res) => {
   try {
-    const registro = await Combustible.findByPk(req.params.id);
+    const categoria = await ensureCombustibleCategory();
+    const registro = await Egreso.findOne({
+      where: { id: req.params.id, categoria_id: categoria.id },
+    });
     if (!registro) {
       return res.status(404).json({ error: 'Registro de combustible no encontrado' });
     }
@@ -121,4 +139,4 @@ const remove = async (req, res) => {
   }
 };
 
-module.exports = { getAll, create, update, remove };
+module.exports = { getAll, create, update, remove, ensureCombustibleCategory };

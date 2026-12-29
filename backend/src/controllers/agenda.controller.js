@@ -1,4 +1,4 @@
-const { Op, Transaction, fn, col, literal } = require('sequelize');
+const { Op, Transaction, fn, col, literal, where: sqlWhere } = require('sequelize');
 const { sequelize, Alumno, Instructor, ClasePractica, ClasePracticaRealizacion, BloqueoAgenda, ColacionAgenda, CitaPsicotecnico } = require('../models');
 
 const {
@@ -189,6 +189,109 @@ const monthlyReport = async (req, res) => {
   }
 };
 
+const monthlyBlocksBreakdown = async (req, res) => {
+  try {
+    const { mes, anio, instructor_id } = req.query;
+    if (mes !== undefined && (typeof mes !== 'string' || !/^(0?[1-9]|1[0-2])$/.test(mes))) {
+      throw new AgendaError(400, 'Selecciona un mes válido.');
+    }
+    if (anio !== undefined && (typeof anio !== 'string' || !/^[1-9]\d{3}$/.test(anio))) {
+      throw new AgendaError(400, 'Selecciona un año válido.');
+    }
+    if (instructor_id === 'sin_asignar') {
+      return res.json([]);
+    }
+    const instructorId = instructor_id === undefined ? null : readId(instructor_id);
+    if (instructor_id !== undefined && !instructorId) {
+      throw new AgendaError(400, 'Selecciona un instructor válido.');
+    }
+
+    const where = {};
+    if (instructorId) where.instructor_id = instructorId;
+    if (mes && anio) {
+      const yearNum = Number(anio);
+      const monthNum = Number(mes);
+      const paddedMonth = String(monthNum).padStart(2, '0');
+      const end = new Date(Date.UTC(yearNum, monthNum, 0)).toISOString().slice(0, 10);
+      where.fecha = { [Op.between]: [`${yearNum}-${paddedMonth}-01`, end] };
+    } else {
+      const dates = [];
+      if (mes) dates.push(sqlWhere(fn('MONTH', col('ClasePractica.fecha')), Number(mes)));
+      if (anio) dates.push(sqlWhere(fn('YEAR', col('ClasePractica.fecha')), Number(anio)));
+      if (dates.length) where[Op.and] = dates;
+    }
+
+    const yearExpr = fn('YEAR', col('ClasePractica.fecha'));
+    const monthExpr = fn('MONTH', col('ClasePractica.fecha'));
+    const [instructors, rows] = await Promise.all([
+      Instructor.findAll({
+        attributes: ['id', 'nombre'],
+        where: instructorId ? { id: instructorId } : undefined,
+        order: [['nombre', 'ASC']],
+      }),
+      ClasePractica.findAll({
+        attributes: [
+          'instructor_id',
+          [yearExpr, 'anio'],
+          [monthExpr, 'mes'],
+          [fn('SUM', col('ClasePractica.bloques')), 'bloques_agendados'],
+          [literal('SUM(CASE WHEN `realizacion`.`no_asistio` = 0 THEN `ClasePractica`.`bloques` ELSE 0 END)'), 'bloques_realizados'],
+          [literal('SUM(CASE WHEN `realizacion`.`no_asistio` = 1 THEN `ClasePractica`.`bloques` ELSE 0 END)'), 'bloques_no_asistio'],
+          [literal('SUM(CASE WHEN `realizacion`.`clase_id` IS NOT NULL THEN `ClasePractica`.`bloques` ELSE 0 END)'), 'bloques_a_pagar'],
+        ],
+        where,
+        include: [{ ...includeRealization, attributes: [] }],
+        group: [yearExpr, monthExpr, col('ClasePractica.instructor_id')],
+        order: [[yearExpr, 'ASC'], [monthExpr, 'ASC']],
+        raw: true,
+      }),
+    ]);
+
+    if (mes && anio) {
+      const counts = new Map(rows.map((row) => [row.instructor_id, row]));
+      return res.json(instructors.map(({ id, nombre }) => {
+        const row = counts.get(id);
+        const realizados = Number(row?.bloques_realizados ?? 0);
+        const noAsistio = Number(row?.bloques_no_asistio ?? 0);
+        return {
+          anio: Number(anio),
+          mes: Number(mes),
+          instructor_id: id,
+          instructor_nombre: nombre,
+          bloques_agendados: Number(row?.bloques_agendados ?? 0),
+          bloques_realizados: realizados,
+          bloques_no_asistio: noAsistio,
+          bloques_a_pagar: Number(row?.bloques_a_pagar ?? (realizados + noAsistio)),
+        };
+      }));
+    }
+
+    const instructorNames = new Map(instructors.map(({ id, nombre }) => [id, nombre]));
+    const collator = new Intl.Collator('es-CL', { numeric: true, sensitivity: 'base' });
+    const result = rows
+      .filter((row) => instructorNames.has(row.instructor_id))
+      .map((row) => {
+        const realizados = Number(row.bloques_realizados ?? 0);
+        const noAsistio = Number(row.bloques_no_asistio ?? 0);
+        return {
+          anio: Number(row.anio),
+          mes: Number(row.mes),
+          instructor_id: row.instructor_id,
+          instructor_nombre: instructorNames.get(row.instructor_id),
+          bloques_agendados: Number(row.bloques_agendados ?? 0),
+          bloques_realizados: realizados,
+          bloques_no_asistio: noAsistio,
+          bloques_a_pagar: Number(row.bloques_a_pagar ?? (realizados + noAsistio)),
+        };
+      })
+      .sort((a, b) => (a.anio - b.anio) || (a.mes - b.mes) || collator.compare(a.instructor_nombre, b.instructor_nombre));
+
+    return res.json(result);
+  } catch (error) {
+    return replyError(res, error);
+  }
+};
+
 const markRealization = async (req, res) => {
   try {
     const id = readId(req.params.id);
@@ -374,5 +477,5 @@ const removeBlock = async (req, res) => {
 
 module.exports = {
   list, options, create, update, remove, listBlocks, createBlocks, removeBlock, exportSchedule, getBreak, updateBreak,
-  monthlyReport, markRealization,
+  monthlyReport, monthlyBlocksBreakdown, markRealization,
 };

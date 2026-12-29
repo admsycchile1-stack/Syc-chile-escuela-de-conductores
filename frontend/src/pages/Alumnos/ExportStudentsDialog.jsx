@@ -2,7 +2,7 @@ import React, { useEffect, useId, useMemo, useState } from 'react';
 import { HiOutlineDownload } from 'react-icons/hi';
 import api from '../../api/axios';
 import Modal from '../../components/common/Modal';
-import { exportStudentsReportToExcel, summarizeStudentsByInstructor } from '../../utils/excel';
+import { exportStudentsReportToExcel, summarizeInstructorMetrics } from '../../utils/excel';
 import { courseStates } from './StudentFormDialog';
 
 export const studentMonths = [
@@ -11,6 +11,8 @@ export const studentMonths = [
 ];
 
 const emptyStudents = [];
+const emptyBlocks = [];
+const formatCount = new Intl.NumberFormat('es-CL');
 
 const ExportStudentsDialog = ({
   instructors = [],
@@ -45,28 +47,45 @@ const ExportStudentsDialog = ({
   const current = result?.key === queryKey ? result : null;
   const loading = !current;
   const alumnos = current?.alumnos || emptyStudents;
+  const bloquesMensuales = current?.bloquesMensuales || emptyBlocks;
 
   useEffect(() => {
     const controller = new AbortController();
-    const params = {
-      mes: period === 'month' ? month : undefined,
-      anio: period === 'month' && year ? year : undefined,
+    const monthParam = period === 'month' ? month : undefined;
+    const yearParam = period === 'month' && year ? year : undefined;
+    const studentParams = {
+      mes: monthParam,
+      anio: yearParam,
       instructor_id: instructorId || undefined,
       estado: estado || undefined,
     };
+    const blockParams = {
+      mes: monthParam,
+      anio: yearParam,
+      instructor_id: instructorId || undefined,
+    };
 
-    api.get('/alumnos', { params, signal: controller.signal })
-      .then(({ data }) => {
+    Promise.all([
+      api.get('/alumnos', { params: studentParams, signal: controller.signal }),
+      api.get('/agenda/bloques-mensuales', { params: blockParams, signal: controller.signal }),
+    ])
+      .then(([studentsRes, blocksRes]) => {
         if (!controller.signal.aborted) {
-          setResult({ key: queryKey, alumnos: data, error: '' });
+          setResult({
+            key: queryKey,
+            alumnos: studentsRes.data,
+            bloquesMensuales: blocksRes.data,
+            error: '',
+          });
         }
       })
       .catch((failure) => {
         if (!controller.signal.aborted) {
           setResult({
             key: queryKey,
-            alumnos: [],
-            error: failure.response?.data?.error || 'No se pudieron cargar los alumnos para exportar.',
+            alumnos: emptyStudents,
+            bloquesMensuales: emptyBlocks,
+            error: failure.response?.data?.error || 'No se pudieron cargar los datos para exportar.',
           });
         }
       });
@@ -89,16 +108,34 @@ const ExportStudentsDialog = ({
   const estadoLabel = estado ? (courseStates[estado] || estado) : 'Todos';
 
   const instructorSummary = useMemo(
-    () => summarizeStudentsByInstructor(alumnos),
-    [alumnos]
+    () => summarizeInstructorMetrics(alumnos, bloquesMensuales),
+    [alumnos, bloquesMensuales]
   );
+
+  const blockTotals = useMemo(
+    () => bloquesMensuales.reduce((totals, item) => {
+      const realizados = Number(item.bloques_realizados || 0);
+      const noAsistio = Number(item.bloques_no_asistio || 0);
+      const aPagar = item.bloques_a_pagar != null ? Number(item.bloques_a_pagar) : realizados + noAsistio;
+      return {
+        realizados: totals.realizados + realizados,
+        noAsistio: totals.noAsistio + noAsistio,
+        aPagar: totals.aPagar + aPagar,
+        agendados: totals.agendados + Number(item.bloques_agendados || 0),
+      };
+    }, { realizados: 0, noAsistio: 0, aPagar: 0, agendados: 0 }),
+    [bloquesMensuales]
+  );
+
+  const hasExportableData = alumnos.length > 0 || blockTotals.aPagar > 0 || blockTotals.agendados > 0;
 
   const handleExport = (event) => {
     event.preventDefault();
-    if (loading || current?.error || alumnos.length === 0) return;
+    if (loading || current?.error || !hasExportableData) return;
 
     exportStudentsReportToExcel({
       alumnos,
+      bloquesMensuales,
       period,
       month: period === 'month' ? month : '',
       year: period === 'month' ? year : '',
@@ -107,16 +144,18 @@ const ExportStudentsDialog = ({
       estadoLabel,
     });
 
-    onExported?.(`Reporte de alumnos exportado (${periodLabel}, ${alumnos.length} alumno(s)).`);
+    onExported?.(
+      `Reporte exportado (${periodLabel}: ${alumnos.length} alumno(s), ${formatCount.format(blockTotals.aPagar)} bloque(s) a pagar).`
+    );
     onClose();
   };
 
   return (
-    <Modal isOpen title="Exportar alumnos" size="md" onClose={onClose}>
+    <Modal isOpen title="Exportar alumnos" size="lg" onClose={onClose}>
       <form onSubmit={handleExport} className="space-y-4">
         <p className="text-sm text-dark-400">
-          Descarga un reporte en Excel con los alumnos y el instructor asignado a cada uno.
-          La selección mensual filtra por fecha de inicio.
+          Descarga un reporte en Excel con los alumnos, el instructor asignado y los bloques
+          realizados por mes (incluyendo inasistencias pagadas al instructor).
         </p>
 
         <div>
@@ -210,29 +249,75 @@ const ExportStudentsDialog = ({
                 Volver a intentar
               </button>
             </div>
-          ) : alumnos.length === 0 ? (
+          ) : !hasExportableData ? (
             <p className="text-sm text-dark-400">
-              No hay alumnos registrados para <strong>{periodLabel}</strong> con los filtros seleccionados.
+              No hay alumnos ni bloques registrados para <strong>{periodLabel}</strong> con los filtros seleccionados.
             </p>
           ) : (
             <>
               <div className="flex items-baseline justify-between gap-2 flex-wrap">
                 <p className="text-sm font-semibold text-dark-50">
                   {alumnos.length} {alumnos.length === 1 ? 'alumno encontrado' : 'alumnos encontrados'}
+                  {' · '}
+                  {formatCount.format(blockTotals.aPagar)} {blockTotals.aPagar === 1 ? 'bloque a pagar' : 'bloques a pagar'}
                 </p>
                 <span className="text-xs font-medium text-dark-400">{periodLabel}</span>
               </div>
-              <div className="border-t border-dark-700 pt-2">
-                <p className="text-xs font-semibold text-dark-400 mb-1.5">Resumen por instructor asignado</p>
-                <ul className="space-y-1 max-h-36 overflow-y-auto text-sm">
-                  {instructorSummary.map(({ nombre, total, sinAsignar }) => (
-                    <li key={nombre} className="flex items-center justify-between gap-2">
-                      <span className={sinAsignar ? 'text-dark-400 italic' : 'text-dark-200'}>{nombre}</span>
-                      <span className="font-semibold text-dark-50 tabular-nums">{total}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              {instructorSummary.length > 0 && (
+                <div className="border-t border-dark-700 pt-2">
+                  <p className="text-xs font-semibold text-dark-400 mb-2">
+                    Resumen por instructor (alumnos y bloques del período)
+                  </p>
+                  <div className="overflow-x-auto max-h-48 overflow-y-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-dark-700 text-xs text-dark-400">
+                          <th scope="col" className="py-1.5 pr-3 text-left font-semibold">Instructor</th>
+                          <th scope="col" className="py-1.5 px-2 text-right font-semibold">Alumnos</th>
+                          <th scope="col" className="py-1.5 px-2 text-right font-semibold">Realizados</th>
+                          <th scope="col" className="py-1.5 px-2 text-right font-semibold">Inasist.</th>
+                          <th scope="col" className="py-1.5 pl-2 text-right font-semibold">A pagar</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-dark-700/50">
+                        {instructorSummary.map(({
+                          nombre, totalAlumnos, bloquesRealizados, bloquesNoAsistio, bloquesAPagar, sinAsignar,
+                        }) => (
+                          <tr key={nombre}>
+                            <th scope="row" className={`py-1.5 pr-3 text-left font-medium ${sinAsignar ? 'text-dark-400 italic' : 'text-dark-200'}`}>
+                              {nombre}
+                            </th>
+                            <td className="py-1.5 px-2 text-right tabular-nums text-dark-200">
+                              {formatCount.format(totalAlumnos)}
+                            </td>
+                            <td className="py-1.5 px-2 text-right tabular-nums text-dark-200">
+                              {bloquesRealizados == null ? '—' : formatCount.format(bloquesRealizados)}
+                            </td>
+                            <td className="py-1.5 px-2 text-right tabular-nums text-dark-200">
+                              {bloquesNoAsistio == null ? '—' : formatCount.format(bloquesNoAsistio)}
+                            </td>
+                            <td className="py-1.5 pl-2 text-right tabular-nums font-semibold text-dark-50">
+                              {bloquesAPagar == null ? '—' : formatCount.format(bloquesAPagar)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot>
+                        <tr className="border-t border-dark-700 font-semibold text-dark-50">
+                          <th scope="row" className="pt-2 pr-3 text-left">Total</th>
+                          <td className="pt-2 px-2 text-right tabular-nums">{formatCount.format(alumnos.length)}</td>
+                          <td className="pt-2 px-2 text-right tabular-nums">{formatCount.format(blockTotals.realizados)}</td>
+                          <td className="pt-2 px-2 text-right tabular-nums">{formatCount.format(blockTotals.noAsistio)}</td>
+                          <td className="pt-2 pl-2 text-right tabular-nums">{formatCount.format(blockTotals.aPagar)}</td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                  <p className="text-xs text-dark-400 mt-2">
+                    &ldquo;A pagar&rdquo; suma los bloques realizados más las inasistencias registradas en la agenda.
+                  </p>
+                </div>
+              )}
             </>
           )}
         </div>
@@ -244,7 +329,7 @@ const ExportStudentsDialog = ({
           <button
             type="submit"
             className="btn-success inline-flex items-center gap-2"
-            disabled={loading || Boolean(current?.error) || alumnos.length === 0}
+            disabled={loading || Boolean(current?.error) || !hasExportableData}
           >
             <HiOutlineDownload className="text-lg" aria-hidden="true" />
             Descargar Excel

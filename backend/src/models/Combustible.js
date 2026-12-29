@@ -31,10 +31,15 @@ const Combustible = sequelize.define('Combustible', {
   },
   kilometros_recorridos: {
     type: DataTypes.INTEGER,
-    allowNull: false,
+    allowNull: true,
+    defaultValue: 0,
     validate: {
       min: 0,
     },
+  },
+  egreso_id: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
   },
 }, {
   tableName: 'combustible',

@@ -96,21 +96,20 @@ export const exportFinancialReportToExcel = ({ year, resumenMensual = [], egreso
   downloadExcelHtml(html, `reporte-financiero-${year}.xls`);
 };
 
-export const exportFuelReportToExcel = ({
+export const buildFuelReportHtml = ({
   fechaDesde,
   fechaHasta,
   fecha_desde,
   fecha_hasta,
   patente,
   registros = [],
+  generatedAt = new Date(),
 }) => {
   const normalizedFechaDesde = fecha_desde || fechaDesde || '';
   const normalizedFechaHasta = fecha_hasta || fechaHasta || '';
   const totalLitros = registros.reduce((sum, item) => sum + Number(item.litros || 0), 0);
-  const totalPrecio = registros.reduce((sum, item) => sum + Number(item.precio_cargado || 0), 0);
-  const totalKilometros = registros.reduce((sum, item) => sum + Number(item.kilometros_recorridos || 0), 0);
-  const rendimientoPromedio = totalLitros > 0 ? totalKilometros / totalLitros : 0;
-  const costoPromedioPorKm = totalKilometros > 0 ? totalPrecio / totalKilometros : 0;
+  const totalPrecio = registros.reduce((sum, item) => sum + Number(item.monto ?? item.precio_cargado ?? 0), 0);
+  const precioPromedioLitro = totalLitros > 0 ? totalPrecio / totalLitros : 0;
 
   const resumenGeneral = createWorksheetSection(
     'Reporte de Combustible',
@@ -119,30 +118,27 @@ export const exportFuelReportToExcel = ({
       ['Patente', patente || 'Todas'],
       ['Fecha desde', normalizedFechaDesde || '-'],
       ['Fecha hasta', normalizedFechaHasta || '-'],
+      ['Registros', registros.length],
       ['Total litros', totalLitros.toFixed(2)],
       ['Total cargado', formatCurrency(totalPrecio)],
-      ['Total kilometros', new Intl.NumberFormat('es-CL').format(totalKilometros)],
-      ['Rendimiento promedio (km/l)', rendimientoPromedio.toFixed(2)],
-      ['Costo promedio por km', formatCurrency(costoPromedioPorKm)],
-      ['Generado', new Date().toLocaleString('es-CL')],
+      ['Precio promedio por litro', formatCurrency(precioPromedioLitro)],
+      ['Generado', generatedAt.toLocaleString('es-CL')],
     ]
   );
 
   const detalle = createWorksheetSection(
-    'Detalle diario',
-    ['Fecha', 'Patente', 'Litros', 'Precio cargado', 'Km recorridos', 'Rendimiento km/l', 'Costo por km'],
+    'Detalle de cargas',
+    ['Fecha', 'Patente', 'Litros', 'Precio cargado', 'Descripción'],
     registros.map((item) => [
       item.fecha || '',
       item.patente || '',
       Number(item.litros || 0).toFixed(2),
-      formatCurrency(item.precio_cargado || 0),
-      new Intl.NumberFormat('es-CL').format(item.kilometros_recorridos || 0),
-      Number(item.rendimiento_km_litro || 0).toFixed(2),
-      formatCurrency(item.costo_por_km || 0),
+      formatCurrency(item.monto ?? item.precio_cargado ?? 0),
+      item.descripcion || '-',
     ])
   );
 
-  const html = `
+  return `
     <html xmlns:o="urn:schemas-microsoft-com:office:office"
           xmlns:x="urn:schemas-microsoft-com:office:excel"
           xmlns="http://www.w3.org/TR/REC-html40">
@@ -162,11 +158,23 @@ export const exportFuelReportToExcel = ({
       </body>
     </html>
   `;
+};
 
+export const exportFuelReportToExcel = (options) => {
+  const html = buildFuelReportHtml(options);
   downloadExcelHtml(html, `reporte-combustible-${new Date().toISOString().split('T')[0]}.xls`);
 };
 
 const studentCollator = new Intl.Collator('es-CL', { numeric: true, sensitivity: 'base' });
+const reportMonths = [
+  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+];
+
+const formatMonthYear = (anio, mes) => {
+  const monthName = reportMonths[Number(mes) - 1] || `Mes ${mes}`;
+  return anio ? `${monthName} ${anio}` : monthName;
+};
 
 const courseStateLabels = {
   en_curso: 'En curso',
@@ -212,6 +220,74 @@ export const summarizeStudentsByInstructor = (alumnos = []) => {
   return rows;
 };
 
+const blockPayableTotal = (item) => {
+  if (item.bloques_a_pagar != null) return Number(item.bloques_a_pagar);
+  return Number(item.bloques_realizados || 0) + Number(item.bloques_no_asistio || 0);
+};
+
+export const summarizeInstructorMetrics = (alumnos = [], bloquesMensuales = []) => {
+  const metrics = new Map();
+  let unassigned = 0;
+
+  const ensureEntry = (id, nombre) => {
+    const cleanName = nombre?.trim();
+    const key = id != null ? `id:${id}` : `name:${cleanName.toLowerCase()}`;
+    if (!metrics.has(key)) {
+      metrics.set(key, {
+        instructor_id: id ?? null,
+        nombre: cleanName,
+        totalAlumnos: 0,
+        bloquesRealizados: 0,
+        bloquesNoAsistio: 0,
+        bloquesAPagar: 0,
+        bloquesAgendados: 0,
+        sinAsignar: false,
+      });
+    }
+    return metrics.get(key);
+  };
+
+  alumnos.forEach((alumno) => {
+    const instructorName = alumno.instructor?.nombre?.trim();
+    if (!instructorName) {
+      unassigned += 1;
+      return;
+    }
+    const entry = ensureEntry(alumno.instructor?.id ?? alumno.instructor_id, instructorName);
+    entry.totalAlumnos += 1;
+  });
+
+  bloquesMensuales.forEach((item) => {
+    const instructorName = item.instructor_nombre?.trim() || item.nombre?.trim();
+    if (!instructorName) return;
+    const entry = ensureEntry(item.instructor_id ?? item.id, instructorName);
+    const realizados = Number(item.bloques_realizados || 0);
+    const noAsistio = Number(item.bloques_no_asistio || 0);
+    entry.bloquesRealizados += realizados;
+    entry.bloquesNoAsistio += noAsistio;
+    entry.bloquesAPagar += blockPayableTotal(item);
+    entry.bloquesAgendados += Number(item.bloques_agendados || 0);
+  });
+
+  const rows = Array.from(metrics.values())
+    .sort((left, right) => studentCollator.compare(left.nombre, right.nombre));
+
+  if (unassigned > 0) {
+    rows.push({
+      instructor_id: null,
+      nombre: 'Sin asignar',
+      totalAlumnos: unassigned,
+      bloquesRealizados: null,
+      bloquesNoAsistio: null,
+      bloquesAPagar: null,
+      bloquesAgendados: null,
+      sinAsignar: true,
+    });
+  }
+
+  return rows;
+};
+
 export const studentsReportFilename = ({ period = 'month', month, year } = {}) => {
   if (period === 'month' && month) {
     const paddedMonth = String(month).padStart(2, '0');
@@ -223,6 +299,7 @@ export const studentsReportFilename = ({ period = 'month', month, year } = {}) =
 
 export const buildStudentsReportHtml = ({
   alumnos = [],
+  bloquesMensuales = [],
   periodLabel = 'Todos los meses',
   instructorLabel = 'Todos',
   estadoLabel = 'Todos',
@@ -239,7 +316,17 @@ export const buildStudentsReportHtml = ({
     return studentCollator.compare(left.nombre || '', right.nombre || '');
   });
 
-  const instructorSummary = summarizeStudentsByInstructor(sortedAlumnos);
+  const sortedBlocks = [...bloquesMensuales].sort((left, right) => (
+    (Number(left.anio || 0) - Number(right.anio || 0))
+    || (Number(left.mes || 0) - Number(right.mes || 0))
+    || studentCollator.compare(left.instructor_nombre || left.nombre || '', right.instructor_nombre || right.nombre || '')
+  ));
+
+  const instructorSummary = summarizeInstructorMetrics(sortedAlumnos, sortedBlocks);
+  const totalBloquesRealizados = sortedBlocks.reduce((sum, item) => sum + Number(item.bloques_realizados || 0), 0);
+  const totalBloquesNoAsistio = sortedBlocks.reduce((sum, item) => sum + Number(item.bloques_no_asistio || 0), 0);
+  const totalBloquesAPagar = sortedBlocks.reduce((sum, item) => sum + blockPayableTotal(item), 0);
+  const totalBloquesAgendados = sortedBlocks.reduce((sum, item) => sum + Number(item.bloques_agendados || 0), 0);
   const sinInstructor = sortedAlumnos.filter((alumno) => !alumno.instructor?.nombre?.trim()).length;
   const conInstructor = sortedAlumnos.length - sinInstructor;
   const enCurso = sortedAlumnos.filter((alumno) => alumno.estado === 'en_curso').length;
@@ -259,14 +346,64 @@ export const buildStudentsReportHtml = ({
       ['En curso', enCurso],
       ['Finalizados', finalizados],
       ['Abandonados', abandonados],
+      ['Total bloques realizados (asistió)', totalBloquesRealizados],
+      ['Total bloques inasistencia (no asistió)', totalBloquesNoAsistio],
+      ['Total bloques a pagar (realizados + inasistencia)', totalBloquesAPagar],
+      ['Total bloques agendados', totalBloquesAgendados],
       ['Generado', generatedAt.toLocaleString('es-CL')],
     ]
   );
 
+  const instructorRows = instructorSummary.map(({
+    nombre, totalAlumnos, bloquesRealizados, bloquesNoAsistio, bloquesAPagar, bloquesAgendados,
+  }) => [
+    nombre,
+    totalAlumnos,
+    bloquesRealizados == null ? '-' : bloquesRealizados,
+    bloquesNoAsistio == null ? '-' : bloquesNoAsistio,
+    bloquesAPagar == null ? '-' : bloquesAPagar,
+    bloquesAgendados == null ? '-' : bloquesAgendados,
+  ]);
+  if (instructorRows.length > 0) {
+    instructorRows.push([
+      'Total',
+      sortedAlumnos.length,
+      totalBloquesRealizados,
+      totalBloquesNoAsistio,
+      totalBloquesAPagar,
+      totalBloquesAgendados,
+    ]);
+  }
+
   const resumenInstructores = createWorksheetSection(
-    'Alumnos por Instructor Asignado',
-    ['Instructor asignado', 'Cantidad de alumnos'],
-    instructorSummary.map(({ nombre, total }) => [nombre, total])
+    'Resumen por Instructor (Alumnos y Bloques)',
+    ['Instructor', 'Alumnos asignados', 'Bloques realizados', 'Bloques inasistencia', 'Total bloques a pagar', 'Bloques agendados'],
+    instructorRows
+  );
+
+  const monthlyBlockRows = sortedBlocks.map((item) => [
+    formatMonthYear(item.anio, item.mes),
+    item.instructor_nombre || item.nombre || '-',
+    Number(item.bloques_realizados || 0),
+    Number(item.bloques_no_asistio || 0),
+    blockPayableTotal(item),
+    Number(item.bloques_agendados || 0),
+  ]);
+  if (monthlyBlockRows.length > 0) {
+    monthlyBlockRows.push([
+      'Total',
+      '',
+      totalBloquesRealizados,
+      totalBloquesNoAsistio,
+      totalBloquesAPagar,
+      totalBloquesAgendados,
+    ]);
+  }
+
+  const bloquesPorMesSection = createWorksheetSection(
+    'Bloques por Instructor por Mes',
+    ['Mes', 'Instructor', 'Bloques realizados', 'Bloques inasistencia', 'Total bloques a pagar', 'Bloques agendados'],
+    monthlyBlockRows
   );
 
   const detalle = createWorksheetSection(
@@ -322,6 +459,7 @@ export const buildStudentsReportHtml = ({
       <body>
         ${resumenGeneral}
         ${resumenInstructores}
+        ${bloquesPorMesSection}
         ${detalle}
       </body>
     </html>
@@ -330,6 +468,7 @@ export const buildStudentsReportHtml = ({
 
 export const exportStudentsReportToExcel = ({
   alumnos = [],
+  bloquesMensuales = [],
   period = 'month',
   month = '',
   year = '',
@@ -340,6 +479,7 @@ export const exportStudentsReportToExcel = ({
 }) => {
   const html = buildStudentsReportHtml({
     alumnos,
+    bloquesMensuales,
     periodLabel,
     instructorLabel,
     estadoLabel,

@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import {
   HiOutlineAcademicCap, HiOutlineUsers, HiOutlineUserGroup, HiOutlineCurrencyDollar,
   HiOutlineDocumentText, HiOutlineChartBar, HiOutlineLogout, HiOutlineHome,
-  HiOutlineCash, HiOutlineTrendingDown, HiOutlineTruck, HiOutlineX, HiOutlineChevronDoubleLeft,
+  HiOutlineCash, HiOutlineTrendingDown, HiOutlineX, HiOutlineChevronDoubleLeft,
   HiOutlineChevronDoubleRight, HiOutlineCalendar, HiOutlineCloud, HiOutlineBookOpen,
 } from 'react-icons/hi';
 import Brand from './Brand';
@@ -21,7 +21,6 @@ export const navigation = [
   { label: 'Finanzas', items: [
     { path: '/ingresos', label: 'Ingresos', icon: HiOutlineCash },
     { path: '/egresos', label: 'Egresos', icon: HiOutlineTrendingDown },
-    { path: '/combustible', label: 'Combustible', icon: HiOutlineTruck },
     { path: '/reportes', label: 'Reportes', icon: HiOutlineCurrencyDollar },
   ] },
   { label: 'Administración', items: [
